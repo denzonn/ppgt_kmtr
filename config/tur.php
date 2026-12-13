@@ -108,8 +108,9 @@ return [
     ],
     'linktree' => [
         ['#btnTambahLink', 'Tambah link', 'Isi nama dan alamat link. Link langsung tampil di halaman publik untuk semua orang.'],
+        ['#statLink', 'Jumlah pengunjung', 'Berapa kali halaman link dibuka dan berapa kali link di dalamnya diklik.'],
         ['#btnTambahJudul', 'Kelompokkan dengan sub-judul', 'Sub-judul memisahkan link per kelompok, misalnya "Pedoman" atau "Media Sosial".'],
-        ['#daftarLink', 'Atur urutan', 'Pakai tombol panah untuk menaikkan atau menurunkan link. Tombol pensil mengubah, tombol tempat sampah menghapus.'],
+        ['#daftarLink', 'Atur urutan', 'Pakai tombol panah untuk menaikkan atau menurunkan link. Arahkan kursor di antara dua link lalu klik + untuk menyisipkan link atau sub-judul tepat di situ. Angka kecil di samping alamat adalah jumlah kliknya.'],
         ['#panelRiwayatLink', 'Riwayat perubahan', 'Linktree dipakai turun-temurun antarperiode, jadi setiap perubahan dicatat: siapa yang mengubah dan kapan.'],
     ],
     'generator_qr' => [

@@ -183,3 +183,32 @@ test('halaman linktree menampilkan tombol panduan dan panel riwayat', function (
     $this->actingAs($this->pengurus)->get('/data-linktree')
         ->assertOk()->assertSee('tombolPanduan')->assertSee('panelRiwayatLink')->assertSee('Riwayat perubahan');
 });
+
+test('kunjungan halaman dan klik link tercatat', function () {
+    $item = Linktree::create(['nama' => 'Warta', 'link' => 'https://ppgt.id/warta']);
+    $judul = Linktree::create(['nama' => 'Pedoman', 'link' => null]);
+
+    $this->get('/links')->assertOk()->assertSee(route('linktree.klik', $item), false);
+    $this->get('/links')->assertOk();
+    $this->post(route('linktree.klik', $item))->assertNoContent();
+    $this->post(route('linktree.klik', $judul))->assertNotFound();
+
+    expect($item->fresh()->klik)->toBe(1);
+    $this->actingAs($this->pengurus)->getJson('/data-linktree/data')
+        ->assertJsonPath('kunjungan', 2)->assertJsonPath('data.0.klik', 1);
+});
+
+test('link baru bisa disisipkan di antara link lain', function () {
+    foreach (['A', 'B', 'C'] as $i => $nama) {
+        Linktree::create(['nama' => $nama, 'link' => "https://ppgt.id/{$nama}", 'urutan' => $i + 1]);
+    }
+
+    $this->actingAs($this->pengurus)
+        ->postJson('/data-linktree', ['nama' => 'Sisip', 'link' => 'https://ppgt.id/sisip', 'posisi' => 2])->assertOk();
+    $this->actingAs($this->pengurus)
+        ->postJson('/data-linktree', ['jenis' => 'judul', 'nama' => 'Judul', 'posisi' => 1])->assertOk();
+    $this->actingAs($this->pengurus)
+        ->postJson('/data-linktree', ['nama' => 'Akhir', 'link' => 'https://ppgt.id/akhir'])->assertOk();
+
+    expect(Linktree::terurut()->pluck('nama')->all())->toBe(['Judul', 'A', 'Sisip', 'B', 'C', 'Akhir']);
+});

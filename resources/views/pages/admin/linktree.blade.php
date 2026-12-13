@@ -14,8 +14,9 @@
                 <p class="mt-1 text-sm text-slate-500">
                     Tampil untuk semua orang di
                     <a href="{{ route('linktree') }}" target="_blank" rel="noopener" class="font-semibold text-primary">{{ route('linktree') }}</a>.
-                    {{ $bolehKelola ? 'Gunakan tombol panah untuk mengatur urutan.' : 'Hanya pengurus periode yang sedang berjalan yang bisa mengubahnya.' }}
+                    {{ $bolehKelola ? 'Gunakan tombol panah untuk mengatur urutan, atau tombol + di antara link untuk menyisipkan.' : 'Hanya pengurus periode yang sedang berjalan yang bisa mengubahnya.' }}
                 </p>
+                <p id="statLink" class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400"></p>
             </div>
             <div class="flex shrink-0 flex-wrap gap-2">
             @if ($bolehKelola)
@@ -34,7 +35,7 @@
         </div>
 
         <div class="grid gap-6 lg:grid-cols-3">
-            <div id="daftarLink" class="space-y-3 lg:col-span-2"></div>
+            <div id="daftarLink" class="flex flex-col lg:col-span-2 {{ $bolehKelola ? '' : 'gap-3' }}"></div>
 
             <section id="panelRiwayatLink" class="h-fit rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 px-5 py-4">
@@ -60,6 +61,7 @@
             <form id="formLink" class="space-y-5 p-6">
                 <input type="hidden" id="link_id">
                 <input type="hidden" id="link_jenis">
+                <input type="hidden" id="link_posisi">
 
                 <div>
                     <label for="link_nama" id="labelLinkNama" class="mb-2 block text-sm font-semibold text-slate-700">Nama</label>
@@ -131,10 +133,37 @@
                 </div>`;
         }
 
+        const angkaLink = n => Number(n || 0).toLocaleString('id-ID');
+
+        // Garis tipis di antara kartu: + Link / + Sub-judul langsung disisipkan di posisi itu.
+        function sisipanLink(posisi) {
+            if (!bolehKelolaLink) return '';
+
+            const tombol = 'rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-500 shadow-sm transition hover:border-primary hover:text-primary';
+
+            return `
+                <div class="group relative flex h-8 items-center justify-center md:h-3">
+                    <div class="absolute inset-x-4 top-1/2 h-px bg-primary/30 opacity-0 transition group-hover:opacity-100"></div>
+                    <div class="relative z-10 flex gap-1.5 transition md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
+                        <button type="button" onclick="bukaFormLink('link', ${posisi})" class="${tombol}" title="Sisipkan link di sini"><i class="fas fa-plus mr-1"></i>Link</button>
+                        <button type="button" onclick="bukaFormLink('judul', ${posisi})" class="${tombol}" title="Sisipkan sub-judul di sini"><i class="fas fa-plus mr-1"></i>Sub-judul</button>
+                    </div>
+                </div>`;
+        }
+
+        function renderStatLink(kunjungan) {
+            const klik = linkItems.reduce((total, item) => total + (item.klik || 0), 0);
+
+            $('#statLink').html(`
+                <span><i class="fa-regular fa-eye mr-1"></i>${angkaLink(kunjungan)} kunjungan</span>
+                <span><i class="fa-solid fa-hand-pointer mr-1"></i>${angkaLink(klik)} klik link</span>`);
+        }
+
         function renderLink() {
             $('#daftarLink').html(linkItems.length === 0 ?
                 '<div class="rounded-2xl border border-slate-200 bg-white py-12 text-center text-sm text-slate-500">Belum ada link.</div>' :
                 linkItems.map((item, index) => `
+                ${sisipanLink(index + 1)}
                 <div class="flex items-center gap-3 rounded-2xl border p-4 shadow-sm ${item.link ? 'border-slate-200 bg-white' : 'border-primary/10 bg-primary/5'}">
                     ${bolehKelolaLink ? tombolGeser(item, index) : ''}
                     <div class="min-w-0 flex-1">
@@ -144,6 +173,11 @@
                             `<p class="text-xs font-semibold text-primary">Sub-judul</p>
                              <h4 class="break-words font-bold text-slate-800">${escapeLink(item.nama)}</h4>`}
                     </div>
+                    ${item.link ? `
+                    <span class="flex w-14 shrink-0 flex-col items-center rounded-xl bg-slate-50 py-1 leading-tight" title="${angkaLink(item.klik)} kali diklik">
+                        <span class="text-sm font-bold text-slate-700">${angkaLink(item.klik)}</span>
+                        <span class="text-[10px] uppercase tracking-wide text-slate-400">klik</span>
+                    </span>` : ''}
                     ${bolehKelolaLink ? `
                     <button onclick="editLink(${item.id})" title="Edit"
                         class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-100 bg-amber-50 text-amber-600 transition hover:border-amber-200 hover:bg-amber-500 hover:text-white">
@@ -187,6 +221,7 @@
             $.get(linkDataUrl).done(function(res) {
                 linkItems = res.data;
                 renderLink();
+                renderStatLink(res.kunjungan);
             }).fail(function() {
                 $('#daftarLink').html('<div class="py-12 text-center text-sm text-red-600">Gagal memuat data link.</div>');
             });
@@ -228,10 +263,13 @@
             showModal('modalLink');
         }
 
-        function bukaFormLink(jenis) {
+        function bukaFormLink(jenis, posisi = null) {
+            const nama = jenis === 'judul' ? 'Sub-judul' : 'Link';
+
             $('#formLink')[0].reset();
             $('#link_id').val('');
-            isiFormLink(jenis, jenis === 'judul' ? 'Tambah Sub-judul' : 'Tambah Link');
+            $('#link_posisi').val(posisi ?? '');
+            isiFormLink(jenis, posisi ? `Sisipkan ${nama} di urutan ${posisi}` : `Tambah ${nama}`);
         }
 
         function editLink(id) {
@@ -257,7 +295,8 @@
                     _method: id ? 'PUT' : 'POST',
                     jenis: $('#link_jenis').val(),
                     nama: $('#link_nama').val(),
-                    link: $('#link_url').val()
+                    link: $('#link_url').val(),
+                    posisi: id ? '' : $('#link_posisi').val()
                 }
             }).done(function(res) {
                 closeModal('modalLink');

@@ -227,7 +227,7 @@
         <main class="lt-isi">
             @forelse ($links as $item)
                 @if ($item->link)
-                    <a href="{{ $item->link }}" class="lt-tombol" style="--i: {{ $loop->index }}">
+                    <a href="{{ $item->link }}" class="lt-tombol" style="--i: {{ $loop->index }}" data-klik="{{ route('linktree.klik', $item) }}">
                         <span class="lt-ikon"><i class="fa-solid fa-link"></i></span>
                         <span class="lt-teks">{{ $item->nama }}</span>
                         <i class="fa-solid fa-chevron-right lt-panah"></i>
@@ -243,3 +243,16 @@
         </main>
     </div>
 @endsection
+
+@push('addon-script')
+    <script>
+        // Hitung klik tanpa menahan pengunjung: sendBeacon tetap terkirim walau halaman berpindah.
+        document.querySelectorAll('[data-klik]').forEach(function(tautan) {
+            tautan.addEventListener('click', function() {
+                const data = new FormData();
+                data.append('_token', @json(csrf_token()));
+                navigator.sendBeacon(tautan.dataset.klik, data);
+            });
+        });
+    </script>
+@endpush

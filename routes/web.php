@@ -49,6 +49,7 @@ Route::prefix('peminjaman')->group(
 );
 
 Route::get('/links', [LinktreeController::class, 'index'])->name('linktree');
+Route::post('/links/{linktree}/klik', [LinktreeController::class, 'klik'])->middleware('throttle:60,1')->name('linktree.klik');
 
 Route::get('/absen/{absen:token}', [AbsenController::class, 'index'])->name('absen.isi');
 Route::post('/absen/{absen:token}', [AbsenController::class, 'store'])->middleware('throttle:60,1')->name('absen.kirim');

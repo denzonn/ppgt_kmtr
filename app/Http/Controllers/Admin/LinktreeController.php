@@ -18,7 +18,11 @@ class LinktreeController extends Controller
 
     public function getData()
     {
-        return response()->json(['status' => true, 'data' => Linktree::terurut()->get()]);
+        return response()->json([
+            'status' => true,
+            'data' => Linktree::terurut()->get(),
+            'kunjungan' => (int) DB::table('linktree_kunjungan')->sum('jumlah'),
+        ]);
     }
 
     /** Linktree diwariskan antarperiode, jadi siapa yang mengubah dan kapan ditampilkan ke semua yang membuka halaman ini. */
@@ -35,8 +39,24 @@ class LinktreeController extends Controller
         $this->pastikanBoleh($request);
 
         $data = $this->validasi($request, $request->input('jenis') === 'judul');
+        $posisi = $request->validate(['posisi' => ['nullable', 'integer', 'min:1']])['posisi'] ?? null;
 
-        Linktree::create($data + ['urutan' => (int) Linktree::max('urutan') + 1]);
+        DB::transaction(function () use ($data, $posisi) {
+            $baru = Linktree::create($data + ['urutan' => (int) Linktree::max('urutan') + 1]);
+
+            if ($posisi === null) {
+                return;
+            }
+
+            // Sisipkan di posisi yang dipilih lalu nomori ulang. Query builder supaya
+            // pergeseran urutan tidak membanjiri riwayat perubahan.
+            $ids = Linktree::terurut()->whereKeyNot($baru->id)->pluck('id')->all();
+            array_splice($ids, min((int) $posisi - 1, count($ids)), 0, [$baru->id]);
+
+            foreach ($ids as $i => $id) {
+                Linktree::whereKey($id)->update(['urutan' => $i + 1]);
+            }
+        });
 
         return response()->json(['status' => true, 'message' => 'Berhasil ditambahkan.']);
     }
