@@ -20,9 +20,14 @@
                     Periode {{ $periode->nama }}, {{ $totalTerisi }}{{ $totalKuota ? ' dari ' . $totalKuota : '' }} orang sudah terisi.
                 </p>
             </div>
-            <button type="button" onclick="tambahPengurus()" class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90">
-                <i class="fas fa-plus"></i> Tambah Pengurus
-            </button>
+            <div class="flex flex-wrap gap-2">
+                <button type="button" id="btnRiwayatPengurus" onclick="bukaRiwayatPengurus()" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
+                    <i class="fas fa-clock-rotate-left"></i> Riwayat Reshuffle &amp; PAW
+                </button>
+                <button type="button" onclick="tambahPengurus()" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90">
+                    <i class="fas fa-plus"></i> Tambah Pengurus
+                </button>
+            </div>
         </div>
 
         <div class="flex flex-col gap-3 sm:flex-row">
@@ -142,6 +147,143 @@
         </div>
     </div>
 
+{{-- Modal Reshuffle --}}
+    <div id="modalReshuffle" class="modal-overlay fixed inset-0 z-[1000] hidden overflow-y-auto bg-slate-950/50 p-4 opacity-0 transition-opacity duration-300">
+        <div class="modal-content mx-auto my-6 w-full max-w-2xl scale-95 -translate-y-6 rounded-2xl bg-white shadow-2xl transition-all duration-300">
+            <div class="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+                <div class="flex min-w-0 items-center gap-3">
+                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        <i class="fas fa-right-left text-lg"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 class="text-lg font-bold text-slate-800">Reshuffle</h3>
+                        <p class="text-xs text-slate-500">Bisa beberapa orang sekaligus, misalnya rotasi A ke C, B ke A, C ke B.</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeModal('modalReshuffle')" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="formReshuffle" class="space-y-5 p-6">
+                <div>
+                    <div class="mb-2 flex items-center justify-between">
+                        <span class="text-sm font-semibold text-slate-700">Yang pindah</span>
+                        <span id="reshuffle_jumlah" class="text-xs text-slate-400"></span>
+                    </div>
+                    <ol id="reshuffle_baris" class="space-y-3"></ol>
+                    <button type="button" id="btnTambahBarisReshuffle"
+                        class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-200 py-2.5 text-sm font-semibold text-slate-500 transition hover:border-primary hover:bg-primary/5 hover:text-primary">
+                        <i class="fas fa-plus"></i> Tambah orang yang ikut pindah
+                    </button>
+                </div>
+
+                <div id="reshuffle_ringkas" class="hidden rounded-xl border border-slate-200 px-4 py-3 text-sm"></div>
+
+                <div class="grid gap-4 sm:grid-cols-[11rem_1fr]">
+                    <div>
+                        <label for="reshuffle_tanggal" class="mb-2 block text-sm font-semibold text-slate-700">Tanggal berlaku</label>
+                        <input type="date" id="reshuffle_tanggal" required max="{{ now()->toDateString() }}" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:border-primary focus:ring-primary">
+                    </div>
+                    <div>
+                        <label for="reshuffle_alasan" class="mb-2 block text-sm font-semibold text-slate-700">Alasan</label>
+                        <textarea id="reshuffle_alasan" required maxlength="500" rows="2" placeholder="Contoh: penyegaran struktur hasil rapat pleno" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:border-primary focus:ring-primary"></textarea>
+                    </div>
+                </div>
+
+                <div class="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
+                    <button type="button" onclick="closeModal('modalReshuffle')" class="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Batal</button>
+                    <button type="submit" id="btnSimpanReshuffle" class="rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60">Simpan Reshuffle</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+{{-- Modal PAW --}}
+    <div id="modalPaw" class="modal-overlay fixed inset-0 z-[1000] hidden overflow-y-auto bg-slate-950/50 p-4 opacity-0 transition-opacity duration-300">
+        <div class="modal-content mx-auto my-6 w-full max-w-lg scale-95 -translate-y-6 rounded-2xl bg-white shadow-2xl transition-all duration-300">
+            <div class="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+                <div class="flex min-w-0 items-center gap-3">
+                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        <i class="fas fa-people-arrows text-lg"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 class="text-lg font-bold text-slate-800">Pergantian Antar Waktu (PAW)</h3>
+                        <p id="paw_sub" class="truncate text-xs text-slate-500"></p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeModal('modalPaw')" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form id="formPaw" class="space-y-5 p-6">
+                <input type="hidden" id="paw_id">
+                <input type="hidden" id="paw_anggota_id">
+
+                <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm">
+                    <div class="rounded-xl bg-slate-50 px-4 py-3">
+                        <p class="text-xs text-slate-500">Diganti</p>
+                        <p id="paw_lama" class="break-words font-semibold text-slate-800 line-through decoration-slate-400"></p>
+                    </div>
+                    <i class="fas fa-arrow-right text-slate-400"></i>
+                    <div class="rounded-xl border border-dashed border-primary/40 bg-primary/5 px-4 py-3">
+                        <p class="text-xs text-slate-500">Pengganti</p>
+                        <p id="paw_baru" class="break-words font-semibold text-primary">Belum dipilih</p>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="paw_cari" class="mb-2 block text-sm font-semibold text-slate-700">Cari anggota pengganti</label>
+                    <input type="text" id="paw_cari" autocomplete="off" placeholder="Cari nama atau no. anggota..." class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:border-primary focus:ring-primary">
+                    <ul id="paw_hasil" class="mt-2 hidden max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 text-sm"></ul>
+                </div>
+
+                <div>
+                    <label for="paw_foto" class="mb-2 block text-sm font-semibold text-slate-700">Foto pengganti <span class="text-xs font-normal text-slate-400">(opsional)</span></label>
+                    <input type="file" id="paw_foto" accept="image/jpeg,image/png,image/jpg,image/gif" class="block w-full text-sm text-slate-600">
+                    <p class="mt-1 text-xs text-slate-500">Foto pengurus lama ikut diganti. JPG, PNG, GIF, maksimal 2 MB.</p>
+                </div>
+
+                <div class="grid gap-4 sm:grid-cols-[11rem_1fr]">
+                    <div>
+                        <label for="paw_tanggal" class="mb-2 block text-sm font-semibold text-slate-700">Tanggal berlaku</label>
+                        <input type="date" id="paw_tanggal" required max="{{ now()->toDateString() }}" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:border-primary focus:ring-primary">
+                    </div>
+                    <div>
+                        <label for="paw_alasan" class="mb-2 block text-sm font-semibold text-slate-700">Alasan</label>
+                        <textarea id="paw_alasan" required maxlength="500" rows="2" placeholder="Contoh: pindah tugas ke luar kota" class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:border-primary focus:ring-primary"></textarea>
+                    </div>
+                </div>
+
+                <div class="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
+                    <button type="button" onclick="closeModal('modalPaw')" class="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Batal</button>
+                    <button type="submit" id="btnSimpanPaw" class="rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60">Simpan PAW</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+{{-- Modal Riwayat --}}
+    <div id="modalRiwayatPengurus" class="modal-overlay fixed inset-0 z-[1000] hidden overflow-y-auto bg-slate-950/50 p-4 opacity-0 transition-opacity duration-300">
+        <div class="modal-content mx-auto my-6 w-full max-w-2xl scale-95 -translate-y-6 rounded-2xl bg-white shadow-2xl transition-all duration-300">
+            <div class="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+                <div class="flex min-w-0 items-center gap-3">
+                    <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                        <i class="fas fa-clock-rotate-left text-lg"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 class="text-lg font-bold text-slate-800">Riwayat Reshuffle &amp; PAW</h3>
+                        <p id="riwayat_sub" class="truncate text-xs text-slate-500"></p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeModal('modalRiwayatPengurus')" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <ol id="riwayatPengurus" class="max-h-[65vh] space-y-3 overflow-y-auto p-6"></ol>
+        </div>
+    </div>
+
 @endsection
 
 @push('addon-script')
@@ -175,25 +317,30 @@
             $('#pengurus_hasil').addClass('hidden').empty();
         }
 
-        let cariAnggotaTimer = null;
-        $('#pengurus_cari').on('input', function() {
-            clearTimeout(cariAnggotaTimer);
-            cariAnggotaTimer = setTimeout(() => {
-                $.get(pengurusAnggotaUrl, { search: $('#pengurus_cari').val() }).done(function(rows) {
-                    const ul = $('#pengurus_hasil').empty().removeClass('hidden');
-                    if (!rows.length) {
-                        ul.append('<li class="px-4 py-3 text-slate-500">Anggota tidak ditemukan.</li>');
-                    }
-                    rows.forEach(function(r) {
-                        const label = `${r.nama} (${r.no_anggota ?? '-'})`;
-                        $('<li class="cursor-pointer px-4 py-3 hover:bg-slate-50"></li>')
-                            .text(`${label} - ${r.jemaat ?? '-'}`)
-                            .on('click', () => pilihAnggotaPengurus(r.id, label))
-                            .appendTo(ul);
+        function pasangCariAnggota(input, hasil, pilih) {
+            let timer = null;
+
+            $(input).on('input', function() {
+                clearTimeout(timer);
+                timer = setTimeout(() => {
+                    $.get(pengurusAnggotaUrl, { search: $(input).val() }).done(function(rows) {
+                        const ul = $(hasil).empty().removeClass('hidden');
+                        if (!rows.length) {
+                            ul.append('<li class="px-4 py-3 text-slate-500">Anggota tidak ditemukan.</li>');
+                        }
+                        rows.forEach(function(r) {
+                            const label = `${r.nama} (${r.no_anggota ?? '-'})`;
+                            $('<li class="cursor-pointer px-4 py-3 hover:bg-slate-50"></li>')
+                                .text(`${label} - ${r.jemaat ?? '-'}`)
+                                .on('click', () => pilih(r.id, label))
+                                .appendTo(ul);
+                        });
                     });
-                });
-            }, 300);
-        });
+                }, 300);
+            }).on('keydown', e => e.key === 'Enter' && e.preventDefault());
+        }
+
+        pasangCariAnggota('#pengurus_cari', '#pengurus_hasil', pilihAnggotaPengurus);
 
         function bukaModalPengurus() {
             showModal('modalPengurus');
@@ -258,10 +405,6 @@
                 Swal.fire('Gagal', 'Pengurus tidak ditemukan.', 'error');
             });
         }
-
-        $('#pengurus_cari').on('keydown', function(e) {
-            if (e.key === 'Enter') e.preventDefault();
-        });
 
         $('#formPengurus').on('submit', function(e) {
             e.preventDefault();
@@ -338,17 +481,29 @@
                     return;
                 }
 
+                // Ikon kecil dengan label yang muncul di sebelah kiri saat diarahkan kursor.
+                const tombolAksi = (aksi, ikon, judul, keterangan, nama, bahaya = false) => `
+                    <button onclick="${aksi}" aria-label="${judul} ${nama}"
+                        class="group/aksi relative flex h-7 w-7 items-center justify-center rounded-lg bg-white text-slate-400 ${bahaya ? 'hover:bg-red-50 hover:text-red-600' : 'hover:bg-primary/10 hover:text-primary'}">
+                        <i class="fas ${ikon} text-xs"></i>
+                        <span class="pointer-events-none absolute right-full top-1/2 z-10 mr-1.5 -translate-y-1/2 whitespace-nowrap rounded-lg bg-slate-800 px-2.5 py-1.5 text-left text-[11px] leading-tight text-white opacity-0 shadow-lg transition group-hover/aksi:opacity-100 group-focus-visible/aksi:opacity-100">
+                            <span class="block font-semibold">${judul}</span>${keterangan ? `<span class="block text-slate-300">${keterangan}</span>` : ''}
+                        </span>
+                    </button>`;
+
                 const kartu = function(item) {
                     const nama = escapePengurus(item.nama);
                     const foto = item.foto ?
-                        `<img src="${escapePengurus(item.foto)}" alt="Foto ${nama}" class="h-24 w-24 rounded-full object-cover ring-4 ring-slate-100" loading="lazy">` :
-                        `<span class="flex h-24 w-24 items-end justify-center overflow-hidden rounded-full bg-slate-100 ring-4 ring-slate-50"><i class="fas fa-user -mb-2 text-6xl text-slate-300"></i></span>`;
+                        `<img src="${escapePengurus(item.foto)}" alt="Foto ${nama}" class="h-20 w-20 rounded-full object-cover ring-4 ring-slate-100 sm:h-24 sm:w-24" loading="lazy">` :
+                        `<span class="flex h-20 w-20 sm:h-24 sm:w-24 items-end justify-center overflow-hidden rounded-full bg-slate-100 ring-4 ring-slate-50"><i class="fas fa-user -mb-2 text-6xl text-slate-300"></i></span>`;
 
                     return `
-                    <article class="group relative flex flex-col items-center rounded-2xl border border-slate-200 bg-white px-4 pb-5 pt-6 text-center transition hover:border-primary/40 hover:shadow-md">
-                        <div class="absolute right-2 top-2 flex gap-1 transition sm:opacity-0 sm:group-hover:opacity-100">
-                            <button onclick="editPengurus(${item.id})" title="Edit" class="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-400 hover:bg-primary/10 hover:text-primary"><i class="fas fa-pen text-xs"></i></button>
-                            <button onclick="hapusPengurus(${item.id})" title="Hapus" class="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-400 hover:bg-red-50 hover:text-red-600"><i class="fas fa-trash text-xs"></i></button>
+                    <article class="group relative flex flex-col items-center rounded-2xl border border-slate-200 bg-white px-4 py-5 text-center transition hover:border-primary/40 hover:shadow-md">
+                        <div class="absolute right-1.5 top-1.5 flex flex-col gap-0.5 transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+                            ${tombolAksi(`bukaReshuffle(${item.id})`, 'fa-right-left', 'Reshuffle', 'Pindah bidang / jabatan', nama)}
+                            ${tombolAksi(`bukaPaw(${item.id})`, 'fa-people-arrows', 'PAW', 'Ganti dengan anggota lain', nama)}
+                            ${tombolAksi(`editPengurus(${item.id})`, 'fa-pen', 'Edit', 'Betulkan data', nama)}
+                            ${tombolAksi(`hapusPengurus(${item.id})`, 'fa-trash', 'Hapus', '', nama, true)}
                         </div>
                         ${foto}
                         <h4 class="mt-4 break-words text-sm font-bold text-slate-800">${nama}</h4>
@@ -370,7 +525,7 @@
 
                     const tambah = bolehTambah ? `
                         <button onclick="tambahPengurus(${b.id})"
-                            class="flex min-h-[12rem] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 text-sm font-medium text-slate-400 transition hover:border-primary hover:bg-primary/5 hover:text-primary">
+                            class="flex min-h-[10rem] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 text-sm font-medium text-slate-400 transition hover:border-primary hover:bg-primary/5 hover:text-primary">
                             <span class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100"><i class="fas fa-plus"></i></span>
                             ${sisa === null ? 'Tambah pengurus' : `Tambah, sisa ${sisa}`}
                         </button>` : '';
@@ -450,6 +605,252 @@ function renderPaginationPengurus(res) {
         });
 
         $('#filterBidangPengurus').on('change', () => loadPengurus(1));
+
+        // ===== Reshuffle, PAW, dan riwayatnya =====
+        const semuaPengurus = @json($semuaPengurus);
+        const pengurusRiwayatUrl = @json(route('kepengurusan.pengurus.riwayat', $periode));
+        const cariPengurus = id => semuaPengurus.find(p => p.id === Number(id));
+
+        function pesanGagalPengurus(xhr, bawaan) {
+            const errors = xhr.responseJSON?.errors;
+            Swal.fire({
+                icon: 'error',
+                title: 'Gagal',
+                html: errors ? Object.values(errors).flat().map(escapePengurus).join('<br>') : escapePengurus(xhr.responseJSON?.message || bawaan)
+            });
+        }
+
+        function kirimMutasi(url, isian, tombol, modal) {
+            isian.append('_token', '{{ csrf_token() }}');
+            $.ajax({
+                url: url,
+                type: 'POST',
+                data: isian,
+                processData: false,
+                contentType: false,
+                beforeSend: () => tombol.prop('disabled', true),
+                success: res => {
+                    closeModal(modal);
+                    Swal.fire('Berhasil', res.message, 'success').then(() => location.reload());
+                },
+                error: xhr => pesanGagalPengurus(xhr, 'Data gagal disimpan.'),
+                complete: () => tombol.prop('disabled', false)
+            });
+        }
+
+        const hariIni = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+        const daftarJabatan = @json($jabatans);
+        const kelasPilih = 'w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-primary focus:ring-primary';
+
+        function opsi(daftar, terpilih, label) {
+            return daftar.map(x => `<option value="${x.id}" ${Number(terpilih) === Number(x.id) ? 'selected' : ''}>${escapePengurus(label(x))}</option>`).join('');
+        }
+
+        // Satu baris = satu orang: siapa, posisi sekarang, dan bidang/jabatan tujuannya.
+        function barisReshuffle(id = '') {
+            const p = cariPengurus(id);
+            const pertama = $('#reshuffle_baris').children().length === 0;
+            const pilihanOrang = '<option value="">Pilih pengurus...</option>' + opsi(semuaPengurus, id, x => `${x.nama} (${x.posisi})`);
+
+            const li = $(`
+                <li class="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                    <div class="flex items-start gap-2">
+                        <span class="nomor mt-2 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-white"></span>
+                        <div class="min-w-0 flex-1 space-y-2">
+                            <select class="pilih-orang ${kelasPilih} font-semibold" ${pertama ? 'disabled' : ''}>${pilihanOrang}</select>
+                            <p class="posisi-lama text-xs text-slate-500"></p>
+                            <div class="grid gap-2 sm:grid-cols-2">
+                                <select class="pilih-bidang ${kelasPilih}" aria-label="Bidang tujuan">${opsi(bidangInfo, p?.bidang_id, x => x.nama)}</select>
+                                <select class="pilih-jabatan ${kelasPilih}" aria-label="Jabatan tujuan">${opsi(daftarJabatan, p?.jabatan_id, x => x.nama)}</select>
+                            </div>
+                        </div>
+                        ${pertama ? '' : '<button type="button" class="hapus-baris mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label="Hapus baris"><i class="fas fa-xmark"></i></button>'}
+                    </div>
+                </li>`);
+
+            $('#reshuffle_baris').append(li);
+            aturBarisReshuffle();
+        }
+
+        function bacaBarisReshuffle() {
+            return $('#reshuffle_baris > li').map(function() {
+                return {
+                    id: Number($(this).find('.pilih-orang').val()) || null,
+                    bidang_id: Number($(this).find('.pilih-bidang').val()),
+                    jabatan_id: Number($(this).find('.pilih-jabatan').val())
+                };
+            }).get();
+        }
+
+        // Nomor baris, teks "Sekarang: ...", dan hitungan isi bidang setelah semua pindah.
+        function aturBarisReshuffle() {
+            const baris = bacaBarisReshuffle();
+
+            $('#reshuffle_baris > li').each(function(i) {
+                const p = cariPengurus(baris[i].id);
+                $(this).find('.nomor').text(i + 1);
+                $(this).find('.posisi-lama').html(p ? `Sekarang: <b>${escapePengurus(p.posisi)}</b>` : 'Pilih pengurus dulu.');
+            });
+
+            const pindah = baris.filter(r => {
+                const p = cariPengurus(r.id);
+                return p && (Number(p.bidang_id) !== r.bidang_id || Number(p.jabatan_id) !== r.jabatan_id);
+            });
+            $('#reshuffle_jumlah').text(`${pindah.length} orang berubah posisi`);
+
+            const selisih = {};
+            pindah.forEach(r => {
+                const lama = cariPengurus(r.id).bidang_id;
+                selisih[lama] = (selisih[lama] || 0) - 1;
+                selisih[r.bidang_id] = (selisih[r.bidang_id] || 0) + 1;
+            });
+
+            const terdampak = bidangInfo.filter(b => selisih[b.id] !== undefined);
+            $('#reshuffle_ringkas').toggleClass('hidden', terdampak.length === 0).html(`
+                <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Isi bidang setelah reshuffle</p>
+                <ul class="space-y-1">${terdampak.map(b => {
+                    const awal = Number(b.pengurus_count);
+                    const akhir = awal + selisih[b.id];
+                    const kuota = b.jumlah_anggota === null ? null : Number(b.jumlah_anggota);
+                    const lewat = kuota !== null && akhir > kuota && akhir > awal;
+                    return `<li class="flex items-center justify-between gap-3 ${lewat ? 'font-semibold text-red-600' : 'text-slate-600'}">
+                        <span class="min-w-0 truncate">${lewat ? '<i class="fas fa-triangle-exclamation mr-1"></i>' : ''}${escapePengurus(b.nama)}</span>
+                        <span class="shrink-0 font-mono text-xs">${awal} → ${akhir}${kuota === null ? '' : ' / ' + kuota}</span>
+                    </li>`;
+                }).join('')}</ul>
+                ${terdampak.some(b => b.jumlah_anggota !== null && Number(b.pengurus_count) + selisih[b.id] > Number(b.jumlah_anggota) && selisih[b.id] > 0)
+                    ? '<p class="mt-2 text-xs text-red-600">Bidang yang merah melebihi kuota. Tambahkan orang dari bidang itu yang ikut pindah.</p>' : ''}`);
+        }
+
+        function bukaReshuffle(id) {
+            if (!cariPengurus(id)) return;
+
+            $('#formReshuffle')[0].reset();
+            $('#reshuffle_baris').empty();
+            $('#reshuffle_tanggal').val(hariIni());
+            barisReshuffle(id);
+            showModal('modalReshuffle');
+        }
+
+        $('#btnTambahBarisReshuffle').on('click', () => barisReshuffle());
+
+        $('#reshuffle_baris')
+            .on('change', '.pilih-orang', function() {
+                // Orang baru dipilih: tujuan awalnya = posisinya sekarang, tinggal diubah.
+                const p = cariPengurus($(this).val());
+                const li = $(this).closest('li');
+                if (p) {
+                    li.find('.pilih-bidang').val(p.bidang_id);
+                    li.find('.pilih-jabatan').val(p.jabatan_id);
+                }
+                aturBarisReshuffle();
+            })
+            .on('change', '.pilih-bidang, .pilih-jabatan', aturBarisReshuffle)
+            .on('click', '.hapus-baris', function() {
+                $(this).closest('li').remove();
+                aturBarisReshuffle();
+            });
+
+        $('#formReshuffle').on('submit', function(e) {
+            e.preventDefault();
+            const baris = bacaBarisReshuffle();
+
+            if (baris.some(r => !r.id)) {
+                Swal.fire('Belum lengkap', 'Pilih pengurus di setiap baris, atau hapus baris yang kosong.', 'warning');
+                return;
+            }
+
+            const isian = new FormData();
+            baris.forEach((r, i) => {
+                isian.append(`perpindahan[${i}][id]`, r.id);
+                isian.append(`perpindahan[${i}][bidang_id]`, r.bidang_id);
+                isian.append(`perpindahan[${i}][jabatan_id]`, r.jabatan_id);
+            });
+            isian.append('tanggal', $('#reshuffle_tanggal').val());
+            isian.append('alasan', $('#reshuffle_alasan').val());
+
+            kirimMutasi(@json(route('kepengurusan.pengurus.reshuffle', $periode)), isian, $('#btnSimpanReshuffle'), 'modalReshuffle');
+        });
+
+        function pilihPengganti(id, label) {
+            $('#paw_anggota_id').val(id);
+            $('#paw_baru').text(label || 'Belum dipilih');
+            $('#paw_cari').val('');
+            $('#paw_hasil').addClass('hidden').empty();
+        }
+
+        pasangCariAnggota('#paw_cari', '#paw_hasil', pilihPengganti);
+
+        function bukaPaw(id) {
+            const saya = cariPengurus(id);
+            if (!saya) return;
+
+            $('#formPaw')[0].reset();
+            $('#paw_id').val(id);
+            $('#paw_sub').text(saya.posisi);
+            $('#paw_lama').text(saya.nama);
+            $('#paw_tanggal').val(hariIni());
+            pilihPengganti('', '');
+            showModal('modalPaw');
+        }
+
+        $('#formPaw').on('submit', function(e) {
+            e.preventDefault();
+
+            if (!$('#paw_anggota_id').val()) {
+                Swal.fire('Belum lengkap', 'Pilih anggota pengganti dulu.', 'warning');
+                return;
+            }
+
+            const isian = new FormData();
+            const foto = $('#paw_foto')[0].files[0];
+
+            isian.append('data_anggota_id', $('#paw_anggota_id').val());
+            isian.append('tanggal', $('#paw_tanggal').val());
+            isian.append('alasan', $('#paw_alasan').val());
+            if (foto) isian.append('foto', foto);
+
+            kirimMutasi(`${urlPengurus($('#paw_id').val())}/paw`, isian, $('#btnSimpanPaw'), 'modalPaw');
+        });
+
+        function bukaRiwayatPengurus() {
+            $('#riwayat_sub').text('Periode {{ $periode->nama }}');
+            $('#riwayatPengurus').html('<li class="py-8 text-center text-sm text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat riwayat...</li>');
+            showModal('modalRiwayatPengurus');
+
+            $.get(pengurusRiwayatUrl).done(function(res) {
+                $('#riwayatPengurus').html(res.data.length === 0 ?
+                    '<li class="py-8 text-center text-sm text-slate-500">Belum ada reshuffle atau PAW di periode ini.</li>' :
+                    res.data.map(m => {
+                        const paw = m.jenis === 'paw';
+                        const tanggal = new Date(m.tanggal + 'T00:00:00').toLocaleDateString('id-ID', { dateStyle: 'medium' });
+                        const isi = paw ?
+                            `<p class="font-semibold text-slate-800"><span class="text-slate-400 line-through">${escapePengurus(m.nama)}</span> <i class="fas fa-arrow-right mx-1 text-xs text-slate-400"></i> ${escapePengurus(m.nama_pengganti)}</p>
+                             <p class="text-xs text-slate-500">${escapePengurus(m.posisi_lama)}</p>` :
+                            `<p class="font-semibold text-slate-800">${escapePengurus(m.nama)}</p>
+                             <p class="text-xs text-slate-500">${escapePengurus(m.posisi_lama)} <i class="fas fa-arrow-right mx-1 text-[10px]"></i> <span class="font-semibold text-slate-700">${escapePengurus(m.posisi_baru)}</span></p>`;
+
+                        return `
+                        <li class="flex gap-3 rounded-xl border border-slate-200 p-4">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${paw ? 'bg-primary text-white' : 'bg-primary/10 text-primary'}">
+                                <i class="fas ${paw ? 'fa-people-arrows' : 'fa-right-left'} text-xs"></i>
+                            </span>
+                            <div class="min-w-0 flex-1 text-sm">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-primary">${paw ? 'PAW' : 'Reshuffle'}</span>
+                                    <time class="text-xs text-slate-400">${tanggal}</time>
+                                </div>
+                                <div class="mt-1">${isi}</div>
+                                <p class="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">${escapePengurus(m.alasan)}</p>
+                                ${m.oleh ? `<p class="mt-1.5 text-[11px] text-slate-400">Dicatat oleh ${escapePengurus(m.oleh)}</p>` : ''}
+                            </div>
+                        </li>`;
+                    }).join(''));
+            }).fail(function() {
+                $('#riwayatPengurus').html('<li class="py-8 text-center text-sm text-red-600">Gagal memuat riwayat.</li>');
+            });
+        }
 
         $(document).ready(() => loadPengurus());
     </script>

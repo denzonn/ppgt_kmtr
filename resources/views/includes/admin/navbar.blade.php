@@ -121,7 +121,7 @@
                     <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full overflow-hidden bg-slate-200 flex-shrink-0">
 
                         @if (auth()->user()->foto)
-                            <img src="{{ asset('storage/user/' . auth()->user()->foto) }}"
+                            <img src="{{ auth()->user()->foto }}" alt=""
                                 class="w-full h-full object-cover">
                         @else
                             <div class="w-full h-full flex items-center justify-center">
@@ -168,11 +168,11 @@
 
                     </div>
 
-                    <a href="#" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
+                    <a href="{{ route('profile.edit') }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
 
                         <i class="fa-regular fa-user"></i>
 
-                        Profile
+                        Profil Saya
 
                     </a>
 

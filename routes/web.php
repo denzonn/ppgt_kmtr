@@ -31,6 +31,7 @@ use App\Http\Controllers\Kepengurusan\PengurusController;
 use App\Http\Controllers\Kepengurusan\ProgramKerjaController;
 use App\Http\Controllers\LinktreeController;
 use App\Http\Controllers\PanduanController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PemilihanController;
 use App\Http\Controllers\PeminjamanController;
 use App\Http\Controllers\TelegramController;
@@ -69,6 +70,9 @@ Route::middleware(['auth'])->group(
         Route::view('/akses-kosong', 'pages.akses-kosong')->name('akses.kosong');
 
         Route::get('/panduan/{topik?}', [PanduanController::class, 'show'])->name('panduan');
+
+        Route::get('/profil', [ProfileController::class, 'edit'])->name('profile.edit');
+        Route::put('/profil', [ProfileController::class, 'update'])->name('profile.update');
 
         Route::prefix('kepengurusan/{periode}')->name('kepengurusan.')->middleware(['periode', 'menu:program_kerja'])->group(
             function () {
@@ -110,6 +114,9 @@ Route::middleware(['auth'])->group(
                 Route::get('/', [PengurusController::class, 'index'])->name('index');
                 Route::get('/data', [PengurusController::class, 'getData'])->name('getData');
                 Route::get('/anggota', [PengurusController::class, 'anggota'])->name('anggota');
+                Route::get('/riwayat', [PengurusController::class, 'riwayat'])->name('riwayat');
+                Route::post('/reshuffle', [PengurusController::class, 'reshuffle'])->name('reshuffle');
+                Route::post('/{id}/paw', [PengurusController::class, 'paw'])->whereNumber('id')->name('paw');
                 Route::post('/', [PengurusController::class, 'store'])->name('store');
                 Route::get('/{id}', [PengurusController::class, 'show'])->name('show');
                 Route::put('/{id}', [PengurusController::class, 'update'])->name('update');

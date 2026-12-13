@@ -31,7 +31,8 @@ return [
     'pengurus' => [
         ['[onclick="tambahPengurus()"]', 'Tambah pengurus', 'Langkah ketiga: pilih anggota, bidang, dan jabatannya. Setelah ini semua fitur terbuka.'],
         ['#filterBidangPengurus', 'Saring per bidang', 'Tampilkan pengurus satu bidang saja.'],
-        ['#daftarPengurus', 'Daftar pengurus', 'Ubah bidang dan jabatan, ganti foto, atau hapus pengurus dari sini.'],
+        ['#daftarPengurus', 'Daftar pengurus', 'Pensil untuk membetulkan data yang salah ketik. Reshuffle memindahkan pengurus ke bidang atau jabatan lain, bisa beberapa orang sekaligus untuk rotasi atau tukar posisi, PAW mengganti orangnya dengan anggota baru. Keduanya tercatat dengan tanggal dan alasan.'],
+        ['#btnRiwayatPengurus', 'Riwayat reshuffle & PAW', 'Semua reshuffle dan PAW di periode ini: siapa, dari posisi mana ke mana, kapan, dan alasannya.'],
     ],
     'program_kerja' => [
         ['[onclick="tambahProgram()"]', 'Tambah program kerja', 'Buat program kerja untuk satu bidang, lalu isi kegiatan-kegiatannya.'],
@@ -105,6 +106,10 @@ return [
         $cari('#searchAbsen', 'nama kegiatan'),
         ['#periodeAbsen', 'Saring per periode', 'Absen dicatat per periode kepengurusan. Pilih periode untuk melihat absen milik periode itu saja.'],
         ['#gridAbsen > :first-child', 'Bagikan dan pantau', 'Unduh QR atau salin link untuk dibagikan ke peserta, lalu buka daftar peserta untuk melihat siapa saja yang sudah mengisi.'],
+    ],
+    'profil' => [
+        ['#formProfil', 'Data akun', 'Ubah nama, email untuk login, dan foto profil, lalu klik Simpan Profil.'],
+        ['#formPassword', 'Ganti password', 'Masukkan password lama, lalu password baru dua kali. Klik ikon mata untuk melihat yang diketik.'],
     ],
     'linktree' => [
         ['#btnTambahLink', 'Tambah link', 'Isi nama dan alamat link. Link langsung tampil di halaman publik untuk semua orang.'],

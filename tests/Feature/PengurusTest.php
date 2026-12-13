@@ -5,6 +5,7 @@ use App\Models\Jemaat;
 use App\Models\Pengurus;
 use App\Models\Periode;
 use App\Models\User;
+use Illuminate\Support\Facades\Storage;
 
 function periodeLengkap(int $mulai = 2020, int $selesai = 2022): array
 {
@@ -338,4 +339,143 @@ test('menghapus pengurus ikut menghapus file fotonya', function () {
     $this->actingAs($admin)->deleteJson("/kepengurusan/{$p->id}/pengurus/{$pengurus->id}")->assertOk();
 
     Illuminate\Support\Facades\Storage::disk('public')->assertMissing(\App\Support\FileUpload::path($foto));
+});
+
+/** Periode dengan dua bidang (A kuota 1, B kuota 1) dan dua pengurus yang mengisinya. */
+function periodeReshuffle(): array
+{
+    $p = Periode::create(['tahun_mulai' => 2025, 'tahun_selesai' => 2027]);
+    $a = $p->bidangs()->create(['nama' => 'Bidang A', 'jumlah_anggota' => 1]);
+    $b = $p->bidangs()->create(['nama' => 'Bidang B', 'jumlah_anggota' => 1]);
+    $c = $p->bidangs()->create(['nama' => 'Bidang C']);
+    $ketua = $p->jabatans()->create(['nama' => 'Ketua']);
+    $anggotaBidang = $p->jabatans()->create(['nama' => 'Anggota Bidang']);
+    $budi = $p->pengurus()->create(['bidang_id' => $a->id, 'jabatan_id' => $ketua->id, 'data_anggota_id' => anggota('Budi')->id]);
+    $ani = $p->pengurus()->create(['bidang_id' => $b->id, 'jabatan_id' => $anggotaBidang->id, 'data_anggota_id' => anggota('Ani')->id]);
+
+    return [$p, $a, $b, $c, $ketua, $anggotaBidang, $budi, $ani];
+}
+
+test('reshuffle memindahkan pengurus ke bidang lain dan tercatat di riwayat', function () {
+    [$p, $a, $b, $c, $ketua, $anggotaBidang, $budi] = periodeReshuffle();
+    $admin = User::factory()->admin()->create(['name' => 'Admin Satu']);
+
+    $this->actingAs($admin)->postJson("/kepengurusan/{$p->id}/pengurus/reshuffle", [
+        'perpindahan' => [['id' => $budi->id, 'bidang_id' => $c->id, 'jabatan_id' => $anggotaBidang->id]],
+        'tanggal' => now()->toDateString(), 'alasan' => 'Penyegaran',
+    ])->assertOk();
+
+    expect($budi->fresh()->only('bidang_id', 'jabatan_id'))->toBe(['bidang_id' => $c->id, 'jabatan_id' => $anggotaBidang->id]);
+
+    $this->actingAs($admin)->getJson("/kepengurusan/{$p->id}/pengurus/riwayat")
+        ->assertOk()
+        ->assertJsonPath('data.0.jenis', 'reshuffle')
+        ->assertJsonPath('data.0.nama', 'Budi')
+        ->assertJsonPath('data.0.posisi_lama', 'Bidang A · Ketua')
+        ->assertJsonPath('data.0.posisi_baru', 'Bidang C · Anggota Bidang')
+        ->assertJsonPath('data.0.alasan', 'Penyegaran')
+        ->assertJsonPath('data.0.oleh', 'Admin Satu');
+});
+
+test('reshuffle ke bidang penuh ditolak kalau sendirian, tapi tukar posisi bisa', function () {
+    [$p, $a, $b, $c, $ketua, $anggotaBidang, $budi, $ani] = periodeReshuffle();
+    $admin = User::factory()->admin()->create();
+    $url = "/kepengurusan/{$p->id}/pengurus/reshuffle";
+    $isi = ['tanggal' => now()->toDateString(), 'alasan' => 'Rapat pleno'];
+
+    $this->actingAs($admin)->postJson($url, $isi + ['perpindahan' => [['id' => $budi->id, 'bidang_id' => $b->id, 'jabatan_id' => $ketua->id]]])
+        ->assertUnprocessable()->assertJsonValidationErrors('perpindahan');
+
+    $this->actingAs($admin)->postJson($url, $isi + ['perpindahan' => [
+        ['id' => $budi->id, 'bidang_id' => $b->id, 'jabatan_id' => $anggotaBidang->id],
+        ['id' => $ani->id, 'bidang_id' => $a->id, 'jabatan_id' => $ketua->id],
+    ]])->assertOk();
+
+    expect($budi->fresh()->only('bidang_id', 'jabatan_id'))->toBe(['bidang_id' => $b->id, 'jabatan_id' => $anggotaBidang->id])
+        ->and($ani->fresh()->only('bidang_id', 'jabatan_id'))->toBe(['bidang_id' => $a->id, 'jabatan_id' => $ketua->id])
+        ->and(\App\Models\PengurusMutasi::count())->toBe(2);
+});
+
+test('rotasi tiga orang antar bidang yang penuh bisa disimpan sekaligus', function () {
+    [$p, $a, $b, $c, $ketua, $anggotaBidang, $budi, $ani] = periodeReshuffle();
+    $c->update(['jumlah_anggota' => 1]);
+    $citra = $p->pengurus()->create(['bidang_id' => $c->id, 'jabatan_id' => $anggotaBidang->id, 'data_anggota_id' => anggota('Citra')->id]);
+
+    // Budi A→C, Ani B→A, Citra C→B: semua bidang kuota 1 dan penuh.
+    $this->actingAs(User::factory()->admin()->create())->postJson("/kepengurusan/{$p->id}/pengurus/reshuffle", [
+        'perpindahan' => [
+            ['id' => $budi->id, 'bidang_id' => $c->id, 'jabatan_id' => $ketua->id],
+            ['id' => $ani->id, 'bidang_id' => $a->id, 'jabatan_id' => $anggotaBidang->id],
+            ['id' => $citra->id, 'bidang_id' => $b->id, 'jabatan_id' => $anggotaBidang->id],
+        ],
+        'tanggal' => now()->toDateString(), 'alasan' => 'Rotasi',
+    ])->assertOk()->assertJsonPath('message', 'Reshuffle 3 pengurus berhasil disimpan.');
+
+    expect([$budi->fresh()->bidang_id, $ani->fresh()->bidang_id, $citra->fresh()->bidang_id])->toBe([$c->id, $a->id, $b->id])
+        ->and(\App\Models\PengurusMutasi::count())->toBe(3);
+});
+
+test('reshuffle wajib tanggal, alasan, dan ada yang berubah posisi', function () {
+    [$p, $a, $b, $c, $ketua, $anggotaBidang, $budi] = periodeReshuffle();
+    $admin = User::factory()->admin()->create();
+    $url = "/kepengurusan/{$p->id}/pengurus/reshuffle";
+    $tetap = [['id' => $budi->id, 'bidang_id' => $a->id, 'jabatan_id' => $ketua->id]];
+
+    $this->actingAs($admin)->postJson($url, ['perpindahan' => [['id' => $budi->id, 'bidang_id' => $c->id, 'jabatan_id' => $ketua->id]]])
+        ->assertUnprocessable()->assertJsonValidationErrors(['tanggal', 'alasan']);
+    $this->actingAs($admin)->postJson($url, ['perpindahan' => $tetap, 'tanggal' => now()->toDateString(), 'alasan' => 'x'])
+        ->assertUnprocessable()->assertJsonValidationErrors('perpindahan');
+    $this->actingAs($admin)->postJson($url, ['perpindahan' => [$tetap[0], $tetap[0]], 'tanggal' => now()->toDateString(), 'alasan' => 'x'])
+        ->assertUnprocessable()->assertJsonValidationErrors('perpindahan.0.id');
+});
+
+test('reshuffle menolak pengurus dari periode lain', function () {
+    [$p, $a, $b, $c, $ketua] = periodeReshuffle();
+    [$lain, , , $bidangLain] = periodeLengkap(2019, 2021);
+    $orangLain = $lain->pengurus()->create(['bidang_id' => $bidangLain->id, 'jabatan_id' => $lain->jabatans()->first()->id, 'data_anggota_id' => anggota('Dodi')->id]);
+
+    $this->actingAs(User::factory()->admin()->create())->postJson("/kepengurusan/{$p->id}/pengurus/reshuffle", [
+        'perpindahan' => [['id' => $orangLain->id, 'bidang_id' => $c->id, 'jabatan_id' => $ketua->id]],
+        'tanggal' => now()->toDateString(), 'alasan' => 'x',
+    ])->assertUnprocessable()->assertJsonValidationErrors('perpindahan.0.id');
+});
+
+test('PAW mengganti orangnya di posisi yang sama', function () {
+    Storage::fake('public');
+    [$p, $a, $b, $c, $ketua, $anggotaBidang, $budi] = periodeReshuffle();
+    $admin = User::factory()->admin()->create();
+    $budi->update(['foto' => \App\Support\FileUpload::simpan(\Illuminate\Http\UploadedFile::fake()->image('budi.jpg'), 'pengurus')]);
+    $fotoLama = \App\Support\FileUpload::path($budi->foto);
+    $citra = anggota('Citra');
+
+    $this->actingAs($admin)->post("/kepengurusan/{$p->id}/pengurus/{$budi->id}/paw", [
+        'data_anggota_id' => $citra->id, 'tanggal' => now()->toDateString(), 'alasan' => 'Pindah kerja',
+    ], ['Accept' => 'application/json'])->assertOk();
+
+    $baru = $budi->fresh();
+    expect($baru->data_anggota_id)->toBe($citra->id)
+        ->and($baru->bidang_id)->toBe($a->id)
+        ->and($baru->jabatan_id)->toBe($ketua->id)
+        ->and($baru->foto)->toBeNull();
+    Storage::disk('public')->assertMissing($fotoLama);
+
+    $this->actingAs($admin)->getJson("/kepengurusan/{$p->id}/pengurus/riwayat")
+        ->assertJsonPath('data.0.jenis', 'paw')
+        ->assertJsonPath('data.0.nama', 'Budi')
+        ->assertJsonPath('data.0.nama_pengganti', 'Citra');
+});
+
+test('PAW tidak boleh memakai anggota yang sudah jadi pengurus', function () {
+    [$p, $a, $b, $c, $ketua, $anggotaBidang, $budi, $ani] = periodeReshuffle();
+
+    $this->actingAs(User::factory()->admin()->create())->postJson("/kepengurusan/{$p->id}/pengurus/{$budi->id}/paw", [
+        'data_anggota_id' => $ani->data_anggota_id, 'tanggal' => now()->toDateString(), 'alasan' => 'x',
+    ])->assertUnprocessable()->assertJsonValidationErrors('data_anggota_id');
+});
+
+test('halaman pengurus punya tombol reshuffle, PAW, dan riwayat', function () {
+    [$p] = periodeReshuffle();
+
+    $this->actingAs(User::factory()->admin()->create())->get("/kepengurusan/{$p->id}/pengurus")
+        ->assertOk()->assertSee('btnRiwayatPengurus')->assertSee('modalReshuffle')->assertSee('modalPaw');
 });
