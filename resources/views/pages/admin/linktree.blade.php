@@ -19,6 +19,11 @@
                 <p id="statLink" class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-400"></p>
             </div>
             <div class="flex shrink-0 flex-wrap gap-2">
+                <button type="button" id="btnRiwayatLink" onclick="bukaRiwayatLink()"
+                    class="inline-flex flex-1 items-center whitespace-nowrap justify-center gap-2 rounded-xl border border-slate-300 px-3 py-2.5 text-xs md:px-4 sm:text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
+                    <i class="fas fa-clock-rotate-left"></i>
+                    Riwayat
+                </button>
             @if ($bolehKelola)
                 <button type="button" id="btnTambahJudul" onclick="bukaFormLink('judul')"
                     class="inline-flex flex-1 items-center whitespace-nowrap justify-center gap-2 rounded-xl border border-slate-300 px-3 py-2.5 text-xs md:px-4 sm:text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
@@ -34,16 +39,23 @@
             </div>
         </div>
 
-        <div class="grid gap-6 lg:grid-cols-3">
-            <div id="daftarLink" class="flex flex-col lg:col-span-2 {{ $bolehKelola ? '' : 'gap-3' }}"></div>
+        <div id="daftarLink" class="flex flex-col {{ $bolehKelola ? '' : 'gap-3' }}"></div>
+    </div>
 
-            <section id="panelRiwayatLink" class="h-fit rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div class="border-b border-slate-100 px-5 py-4">
-                    <h3 class="font-bold text-slate-800">Riwayat Perubahan</h3>
+    <div id="modalRiwayatLink"
+        class="modal-overlay fixed inset-0 z-[1000] hidden overflow-y-auto bg-slate-950/50 p-4 opacity-0 transition-opacity duration-300">
+        <div class="modal-content mx-auto my-6 w-full max-w-lg scale-95 -translate-y-6 rounded-2xl bg-white shadow-2xl transition-all duration-300">
+            <div class="flex items-center justify-between border-b border-slate-100 px-6 py-5">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-800">Riwayat Perubahan</h3>
                     <p class="mt-0.5 text-xs text-slate-500">50 perubahan terakhir, siapa dan kapan.</p>
                 </div>
-                <ol id="riwayatLink" class="max-h-[32rem] divide-y divide-slate-100 overflow-y-auto"></ol>
-            </section>
+                <button type="button" onclick="closeModal('modalRiwayatLink')"
+                    class="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <ol id="riwayatLink" class="max-h-[65vh] divide-y divide-slate-100 overflow-y-auto"></ol>
         </div>
     </div>
 
@@ -216,8 +228,13 @@
             });
         }
 
-        function loadLink() {
+        function bukaRiwayatLink() {
+            $('#riwayatLink').html('<li class="px-5 py-8 text-center text-sm text-slate-400">Memuat riwayat...</li>');
+            showModal('modalRiwayatLink');
             loadRiwayatLink();
+        }
+
+        function loadLink() {
             $.get(linkDataUrl).done(function(res) {
                 linkItems = res.data;
                 renderLink();
@@ -245,7 +262,7 @@
                     _method: 'PUT',
                     ids: linkItems.map(item => item.id)
                 }
-            }).done(loadRiwayatLink).fail(function(xhr) {
+            }).fail(function(xhr) {
                 pesanGagalLink(xhr, 'Urutan gagal disimpan.');
                 loadLink();
             });

@@ -179,9 +179,9 @@ test('riwayat linktree menampilkan siapa yang mengubah dan kapan, juga untuk adm
         ->assertJsonStructure(['data' => [['created_at']]]);
 });
 
-test('halaman linktree menampilkan tombol panduan dan panel riwayat', function () {
+test('halaman linktree menampilkan tombol panduan dan tombol riwayat', function () {
     $this->actingAs($this->pengurus)->get('/data-linktree')
-        ->assertOk()->assertSee('tombolPanduan')->assertSee('panelRiwayatLink')->assertSee('Riwayat perubahan');
+        ->assertOk()->assertSee('tombolPanduan')->assertSee('btnRiwayatLink')->assertSee('Riwayat perubahan');
 });
 
 test('kunjungan halaman dan klik link tercatat', function () {
