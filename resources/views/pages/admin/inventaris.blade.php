@@ -1253,7 +1253,7 @@
                                     <span class="text-xs text-slate-400">${escapeHtml(r.tanggal)}</span>
                                 </div>
                                 ${detail ? `<p class="mt-2 text-sm text-slate-600">${escapeHtml(detail)}</p>` : ''}
-                                ${Object.entries(r.perubahan || {}).map(([kolom, v]) => `<p class="mt-1 break-words text-sm text-slate-600">${escapeHtml(labelKolomInventaris[kolom] || kolom)}: ${kolom === 'foto' ? 'foto diganti' : escapeHtml(v.lama ?? '-') + ' → ' + escapeHtml(v.baru ?? '-')}</p>`).join('')}
+                                ${Object.entries(r.perubahan || {}).map(([kolom, v]) => `<p class="mt-1 break-words text-sm text-slate-600">${escapeHtml(labelKolomInventaris[kolom] || kolom)}: ${kolom === 'foto' ? 'foto diganti' : kolom === 'harga' ? 'Rp ' + formatRupiah(v.lama) + ' → Rp ' + formatRupiah(v.baru) : escapeHtml(v.lama ?? '-') + ' → ' + escapeHtml(v.baru ?? '-')}</p>`).join('')}
                                 ${r.keterangan ? `<p class="mt-1 break-words text-sm italic text-slate-500">"${escapeHtml(r.keterangan)}"</p>` : ''}
                                 <p class="mt-2 text-xs text-slate-400">Periode ${escapeHtml(r.periode)} · ${escapeHtml(r.user || 'Pengguna terhapus')}</p>
                             </div>

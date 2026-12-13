@@ -64,9 +64,14 @@
             } [c]));
         }
 
-        function nilaiAudit(value) {
+        function nilaiAudit(value, kolom = '') {
             if (value === null || value === undefined || value === '') {
                 return '<span class="text-slate-400">kosong</span>';
+            }
+
+            // Kolom uang tampil dengan titik ribuan: 2500000 -> Rp 2.500.000.
+            if (['anggaran', 'harga'].includes(kolom) && /^\d+(\.0+)?$/.test(String(value))) {
+                return 'Rp ' + Number(value).toLocaleString('id-ID');
             }
 
             return escapeAudit(typeof value === 'object' ? JSON.stringify(value) : value);
@@ -84,9 +89,9 @@
                         ${baris.map(([kolom, isi]) => `
                             <div class="break-words">
                                 <span class="font-semibold text-slate-700">${escapeAudit(kolom)}:</span>
-                                ${'lama' in isi ? nilaiAudit(isi.lama) : ''}
+                                ${'lama' in isi ? nilaiAudit(isi.lama, kolom) : ''}
                                 ${'lama' in isi && 'baru' in isi ? '<i class="fas fa-arrow-right px-1 text-[10px] text-slate-400"></i>' : ''}
-                                ${'baru' in isi ? nilaiAudit(isi.baru) : ''}
+                                ${'baru' in isi ? nilaiAudit(isi.baru, kolom) : ''}
                             </div>`).join('')}
                     </div>
                 </details>`;

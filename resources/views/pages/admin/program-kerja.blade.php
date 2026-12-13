@@ -51,6 +51,8 @@
             </div>
         </div>
 
+        <div id="infoTahunDepan" class="hidden"></div>
+
         <div id="daftarProgram" class="space-y-8"></div>
 
         <div id="paginationProgram" class="flex flex-wrap justify-end gap-2 empty:hidden"></div>
@@ -76,9 +78,11 @@
             <form id="formProgram" class="space-y-5 p-6">
                 <input type="hidden" id="program_id">
 
-                <div class="flex items-center justify-between rounded-xl bg-primary/5 px-4 py-3">
+                <input type="hidden" id="program_tahun">
+                <div class="flex items-center justify-between gap-3 rounded-xl bg-primary/5 px-4 py-3">
                     <span class="text-sm font-semibold text-slate-700"><i class="fas fa-calendar-days mr-2 text-primary"></i>Tahun Program</span>
                     <span id="program_tahun_teks" class="font-bold text-primary">{{ $tahunBerjalan }}</span>
+                    <div id="program_tahun_pilih" class="hidden rounded-lg bg-white p-1 shadow-sm"></div>
                 </div>
 
 <div>
@@ -141,9 +145,12 @@
                 </div>
 
                 <div>
-                    <label for="kegiatan_anggaran" class="mb-2 block text-sm font-semibold text-slate-700">Anggaran (Rp)</label>
-                    <input type="number" id="kegiatan_anggaran" placeholder="Contoh: 5000000" min="0" step="1" required
-                        class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:border-primary focus:ring-primary">
+                    <label for="kegiatan_anggaran" class="mb-2 block text-sm font-semibold text-slate-700">Anggaran</label>
+                    <div class="relative">
+                        <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">Rp</span>
+                        <input type="text" id="kegiatan_anggaran" inputmode="numeric" autocomplete="off" placeholder="5.000.000" required maxlength="17"
+                            class="w-full rounded-xl border border-slate-200 py-3 pl-11 pr-4 text-sm focus:border-primary focus:ring-primary">
+                    </div>
                 </div>
 
                 <div>
@@ -223,6 +230,7 @@
         const kegiatanBase = pkBase.replace(/\/program-kerja$/, '/kegiatan');
         const csrf = @json(csrf_token());
         const tahunBerjalan = @json($tahunBerjalan);
+        let tahunDepan = @json($tahunDepan);
         const daftarBidang = @json($bidangs->map(fn ($b) => ['id' => $b->id, 'nama' => $b->nama])->values());
         const namaBulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
@@ -238,6 +246,16 @@
         function rupiah(n) {
             return 'Rp ' + Number(n).toLocaleString('id-ID');
         }
+
+        // 2500000 -> 2.500.000 sambil diketik; titik dibuang lagi saat dikirim.
+        function formatAngka(n) {
+            const angka = String(n ?? '').replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+            return angka.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        }
+
+        $(document).on('input', '#kegiatan_anggaran', function() {
+            this.value = formatAngka(this.value);
+        });
 
         function bukaModal(id) {
             showModal(id);
@@ -297,12 +315,64 @@
             });
         }
 
+        // ---------- Tahun berikutnya ----------
+        function tanggalPanjang(iso) {
+            return new Date(iso + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+        }
+
+        // Info singkat: kapan program tahun berikutnya bisa diinput, dan apa yang masih kurang.
+        function renderInfoTahunDepan(t) {
+            tahunDepan = t;
+            let ikon = 'fa-circle-info', isi;
+
+            if (t.terakhir) {
+                isi = `Tahun <b>${tahunBerjalan}</b> adalah tahun terakhir periode ini, jadi program hanya diinput untuk ${tahunBerjalan}.`;
+            } else if (t.buka) {
+                ikon = 'fa-circle-check';
+                isi = `Input program tahun <b>${t.tahun}</b> sudah dibuka. Pilih tahunnya saat menambah program.`;
+            } else if (!t.sudah_waktunya) {
+                isi = `Program tahun <b>${t.tahun}</b> bisa mulai diinput <b>${tanggalPanjang(t.mulai)}</b>, setelah semua bidang punya program tahun ${tahunBerjalan}.`;
+            } else {
+                ikon = 'fa-hourglass-half';
+                isi = `Program tahun <b>${t.tahun}</b> sudah bisa diinput setelah bidang ini punya program tahun ${tahunBerjalan}: ` +
+                    (t.kurang.length ? t.kurang.map(n => `<span class="whitespace-nowrap rounded-md bg-white px-1.5 py-0.5 font-semibold">${esc(n)}</span>`).join(' ') : 'belum ada bidang.');
+            }
+
+            $('#infoTahunDepan').removeClass('hidden').html(`
+                <div class="flex items-start gap-3 rounded-xl border ${t.buka ? 'border-primary/30 bg-primary/5' : 'border-slate-200 bg-slate-50'} px-4 py-3 text-sm text-slate-600">
+                    <i class="fas ${ikon} mt-0.5 text-primary"></i>
+                    <p class="leading-relaxed">${isi}</p>
+                </div>`);
+        }
+
+        // Saat tahun berikutnya dibuka, form tambah menampilkan pilihan dua tahun.
+        function aturPilihanTahun(bisaPilih, tahunTetap = tahunBerjalan) {
+            $('#program_tahun').val(tahunTetap);
+            $('#program_tahun_teks').text(tahunTetap).toggleClass('hidden', bisaPilih);
+            $('#program_tahun_pilih').toggleClass('hidden', !bisaPilih).html(bisaPilih ?
+                [tahunBerjalan, tahunDepan.tahun].map(t => `<button type="button" data-tahun="${t}" class="rounded-md px-3 py-1 text-sm font-bold transition">${t}</button>`).join('') : '');
+            tandaiTahun();
+        }
+
+        function tandaiTahun() {
+            const pilih = Number($('#program_tahun').val());
+            $('#program_tahun_pilih [data-tahun]').each(function() {
+                const aktif = Number(this.dataset.tahun) === pilih;
+                $(this).toggleClass('bg-primary text-white', aktif).toggleClass('text-slate-500 hover:text-primary', !aktif);
+            });
+        }
+
+        $('#program_tahun_pilih').on('click', '[data-tahun]', function() {
+            $('#program_tahun').val(this.dataset.tahun);
+            tandaiTahun();
+        });
+
         // ---------- Program ----------
         function tambahProgram(bidangId = '') {
             $('#formProgram')[0].reset();
             $('#program_id').val('');
             $('#program_bidang').val(bidangId);
-            $('#program_tahun_teks').text(tahunBerjalan);
+            aturPilihanTahun(tahunDepan.buka);
             $('#modalProgramTitle').text('Tambah Program');
             bukaModal('modalProgram');
         }
@@ -310,7 +380,7 @@
         function editProgram(id) {
             const p = pkRows[id];
             $('#program_id').val(p.id);
-            $('#program_tahun_teks').text(p.tahun);
+            aturPilihanTahun(false, p.tahun);
             $('#program_bidang').val(p.bidang_id);
             $('#program_nama').val(p.nama);
             $('#modalProgramTitle').text('Edit Program');
@@ -322,7 +392,8 @@
             const id = $('#program_id').val();
             kirim(id ? `${pkBase}/${id}` : pkBase, id ? 'PUT' : 'POST', {
                 bidang_id: $('#program_bidang').val(),
-                nama: $('#program_nama').val()
+                nama: $('#program_nama').val(),
+                tahun: $('#program_tahun').val()
             }, $('#btnSimpanProgram'), function(res) {
                 tutupModal('modalProgram');
                 loadProgram(pkPage);
@@ -356,7 +427,7 @@
             $('#kegiatan_id').val(k.id);
             $('#kegiatan_nama').val(k.nama);
             $('#kegiatan_deskripsi').val(k.deskripsi);
-            $('#kegiatan_anggaran').val(k.anggaran);
+            $('#kegiatan_anggaran').val(formatAngka(k.anggaran));
             $('input[name=kegiatan_bulan]').each(function() {
                 this.checked = k.bulan.includes(Number(this.value));
             });
@@ -371,7 +442,7 @@
             kirim(id ? `${kegiatanBase}/${id}` : `${pkBase}/${$('#kegiatan_program_id').val()}/kegiatan`, id ? 'PUT' : 'POST', {
                 nama: $('#kegiatan_nama').val(),
                 deskripsi: $('#kegiatan_deskripsi').val(),
-                anggaran: $('#kegiatan_anggaran').val(),
+                anggaran: $('#kegiatan_anggaran').val().replace(/\D/g, ''),
                 bulan: bulan
             }, $('#btnSimpanKegiatan'), function(res) {
                 tutupModal('modalKegiatan');
@@ -551,6 +622,7 @@
                 data.forEach(p => pkRows[p.id] = p);
 
                 $('#ringkasanProgram').text(res.total);
+                renderInfoTahunDepan(res.tahun_depan);
                 $('#ringkasanKegiatan').text(res.ringkasan.kegiatan);
                 $('#ringkasanAnggaran').text(rupiah(res.ringkasan.anggaran));
 

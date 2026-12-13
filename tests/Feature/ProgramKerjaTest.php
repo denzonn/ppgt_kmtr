@@ -35,7 +35,7 @@ function periodeProgram(): array
 
 const JSON_HDR = ['Accept' => 'application/json'];
 
-test('program baru selalu memakai tahun berjalan, walau dikirim tahun lain', function () {
+test('program baru memakai tahun berjalan, tahun sembarang ditolak', function () {
     $this->travelTo('2021-06-15');
     $p = Periode::create(['tahun_mulai' => 2020, 'tahun_selesai' => 2022]);
     $bidang = $p->bidangs()->create(['nama' => 'Umum']);
@@ -43,7 +43,8 @@ test('program baru selalu memakai tahun berjalan, walau dikirim tahun lain', fun
     $admin = User::factory()->admin()->create();
 
     $this->actingAs($admin)->postJson($url, ['bidang_id' => $bidang->id, 'nama' => 'Tanpa Tahun'])->assertOk();
-    $this->actingAs($admin)->postJson($url, ['bidang_id' => $bidang->id, 'nama' => 'Tahun Lain', 'tahun' => 2099])->assertOk();
+    $this->actingAs($admin)->postJson($url, ['bidang_id' => $bidang->id, 'nama' => 'Tahun Lain', 'tahun' => 2099])
+        ->assertUnprocessable()->assertJsonValidationErrors('tahun');
 
     expect(ProgramKerja::pluck('tahun')->unique()->all())->toBe([2021]);
 });
@@ -89,7 +90,7 @@ test('bidang dari periode lain ditolak saat membuat program', function () {
     $bidangLain = $lain->bidangs()->create(['nama' => 'Lain']);
 
     $this->actingAs($admin)->postJson("/kepengurusan/{$p->id}/program-kerja", [
-        'bidang_id' => $bidangLain->id, 'tahun' => 2021, 'nama' => 'X',
+        'bidang_id' => $bidangLain->id, 'nama' => 'X',
     ])->assertUnprocessable()->assertJsonValidationErrors('bidang_id');
 });
 
@@ -306,4 +307,65 @@ test('daftar program kerja berkumpul per bidang', function () {
     $this->actingAs(User::factory()->admin()->create())->getJson("/kepengurusan/{$p->id}/program-kerja/data")
         ->assertOk()
         ->assertJsonPath('data.*.nama', ['Y dari A', 'Z dari A', 'A dari B', 'B dari B']);
+});
+
+/** Periode 2026-2028 dengan dua bidang, dilihat dari tanggal tertentu. */
+function periodeTahunDepan(string $tanggal): array
+{
+    test()->travelTo($tanggal);
+    $p = Periode::create(['tahun_mulai' => 2026, 'tahun_selesai' => 2028]);
+    $a = $p->bidangs()->create(['nama' => 'Bidang A']);
+    $b = $p->bidangs()->create(['nama' => 'Bidang B']);
+
+    return [$p, $a, $b, User::factory()->admin()->create()];
+}
+
+test('program tahun berikutnya belum bisa diinput sebelum November', function () {
+    [$p, $a, $b, $admin] = periodeTahunDepan('2026-10-31 10:00:00');
+    ProgramKerja::create(['bidang_id' => $a->id, 'tahun' => 2026, 'nama' => 'X']);
+    ProgramKerja::create(['bidang_id' => $b->id, 'tahun' => 2026, 'nama' => 'Y']);
+
+    $this->actingAs($admin)->postJson("/kepengurusan/{$p->id}/program-kerja", ['bidang_id' => $a->id, 'nama' => 'Baru', 'tahun' => 2027])
+        ->assertUnprocessable()->assertJsonValidationErrors(['tahun' => 'mulai 1 November 2026']);
+
+    $this->actingAs($admin)->getJson("/kepengurusan/{$p->id}/program-kerja/data")
+        ->assertJsonPath('tahun_depan.buka', false)->assertJsonPath('tahun_depan.mulai', '2026-11-01');
+});
+
+test('di November, tahun berikutnya menunggu semua bidang punya program tahun berjalan', function () {
+    [$p, $a, $b, $admin] = periodeTahunDepan('2026-11-15 10:00:00');
+    ProgramKerja::create(['bidang_id' => $a->id, 'tahun' => 2026, 'nama' => 'X']);
+    $url = "/kepengurusan/{$p->id}/program-kerja";
+
+    $this->actingAs($admin)->postJson($url, ['bidang_id' => $a->id, 'nama' => 'Baru', 'tahun' => 2027])
+        ->assertUnprocessable()->assertJsonValidationErrors(['tahun' => 'Bidang B']);
+    $this->actingAs($admin)->getJson("{$url}/data")->assertJsonPath('tahun_depan.kurang', ['Bidang B']);
+
+    // Bidang B melengkapi program 2026, lalu 2027 terbuka.
+    $this->actingAs($admin)->postJson($url, ['bidang_id' => $b->id, 'nama' => 'Y'])->assertOk();
+    expect(ProgramKerja::where('bidang_id', $b->id)->value('tahun'))->toBe(2026);
+
+    $this->actingAs($admin)->postJson($url, ['bidang_id' => $a->id, 'nama' => 'Baru', 'tahun' => 2027])->assertOk();
+    expect(ProgramKerja::where('nama', 'Baru')->value('tahun'))->toBe(2027);
+});
+
+test('tahun selain tahun berjalan dan berikutnya ditolak, begitu juga lewat periode', function () {
+    [$p, $a, $b, $admin] = periodeTahunDepan('2028-12-01 10:00:00');
+    ProgramKerja::create(['bidang_id' => $a->id, 'tahun' => 2028, 'nama' => 'X']);
+    ProgramKerja::create(['bidang_id' => $b->id, 'tahun' => 2028, 'nama' => 'Y']);
+    $url = "/kepengurusan/{$p->id}/program-kerja";
+
+    foreach ([2029, 2027] as $tahun) {
+        $this->actingAs($admin)->postJson($url, ['bidang_id' => $a->id, 'nama' => 'Baru', 'tahun' => $tahun])
+            ->assertUnprocessable()->assertJsonValidationErrors('tahun');
+    }
+    $this->actingAs($admin)->getJson("{$url}/data")->assertJsonPath('tahun_depan.terakhir', true);
+});
+
+test('isian anggaran berupa teks berformat ribuan, bukan input number', function () {
+    [$p, $admin] = periodeProgram();
+
+    $this->actingAs($admin)->get("/kepengurusan/{$p->id}/program-kerja")->assertOk()
+        ->assertSee('<input type="text" id="kegiatan_anggaran" inputmode="numeric"', false)
+        ->assertSee('function formatAngka', false);
 });

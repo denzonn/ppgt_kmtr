@@ -37,6 +37,7 @@ return [
     'program_kerja' => [
         ['[onclick="tambahProgram()"]', 'Tambah program kerja', 'Buat program kerja untuk satu bidang, lalu isi kegiatan-kegiatannya.'],
         ['#filterTahun', 'Pilih tahun', 'Program kerja disusun per tahun dalam periode.'],
+        ['#infoTahunDepan', 'Program tahun berikutnya', 'Mulai 1 November, program tahun berikutnya bisa diinput, asal semua bidang sudah punya program tahun berjalan. Info ini menunjukkan kapan dibuka dan bidang mana yang belum.'],
         ['#filterBidang', 'Saring per bidang', 'Tampilkan program kerja satu bidang saja.'],
         ['#daftarProgram', 'Program dan kegiatan', 'Buka program untuk menambah kegiatan, anggaran, dan dokumentasi.'],
     ],
