@@ -22,13 +22,16 @@ class PeminjamanController extends Controller
 
         $tersedia = $this->hitungTersedia();
 
-        return view('pages.peminjaman', compact('inventaris', 'tersedia'));
+        $jemaats = \App\Models\Jemaat::orderBy('nama')->pluck('nama');
+
+        return view('pages.peminjaman', compact('inventaris', 'tersedia', 'jemaats'));
     }
 
     public function store(Request $request)
     {
         $request->validate([
             'nama_peminjam'      => 'required|string|max:255',
+            'asal_peminjam'      => 'required|string|max:255',
             'foto_pengambilan'   => 'required|image|max:4096',
             'inventaris'         => 'required|array|min:1',
             'inventaris.*.id'    => ['required', Rule::exists('inventaris', 'id')->whereNull('deleted_at')],
@@ -57,13 +60,18 @@ class PeminjamanController extends Controller
 
         $namaFoto = FileUpload::simpan($request->file('foto_pengambilan'), 'peminjaman');
 
-        DB::transaction(function () use ($request, $namaFoto) {
+        $periode = \App\Models\Periode::berjalan();
 
+        $pinjam = DB::transaction(function () use ($request, $namaFoto, $periode) {
+
+            // Peminjaman dari form publik menunggu validasi pengurus.
             $pinjam = PeminjamanInventaris::create([
+                'periode_id'         => $periode?->id,
                 'nama_peminjam'      => $request->nama_peminjam,
+                'asal_peminjam'      => $request->asal_peminjam,
                 'foto_pengambilan'   => $namaFoto,
                 'tanggal_peminjaman' => now(),
-                'status'             => 'dipinjam',
+                'status'             => 'menunggu',
             ]);
 
             foreach ($request->inventaris as $item) {
@@ -74,10 +82,21 @@ class PeminjamanController extends Controller
                     'jumlah'        => $item['jumlah'],
                 ]);
             }
+
+            return $pinjam;
         });
 
+        \App\Support\Notifikasi::kirim(
+            \App\Support\Notifikasi::pengurusPeriode($periode, 'peminjaman'),
+            'Peminjaman baru perlu divalidasi',
+            "{$pinjam->nama_peminjam} ({$pinjam->asal_peminjam}) mengajukan peminjaman ".count($request->inventaris).' jenis barang.',
+            route('peminjaman-admin', ['status' => 'menunggu']),
+            'fa-hand-holding'
+        );
+
         return response()->json([
-            'status' => true
+            'status' => true,
+            'message' => 'Peminjaman terkirim dan menunggu validasi pengurus.',
         ]);
     }
 
@@ -91,7 +110,7 @@ class PeminjamanController extends Controller
     {
         $adaKondisi = InventarisKondisi::pluck('id_inventaris')->unique();
 
-        $unit = InventarisKondisi::whereIn('kondisi', ['Baik', 'Kurang Baik', 'Rusak'])
+        $unit = InventarisKondisi::whereIn('kondisi', ['Baik', 'Kurang Baik'])
             ->selectRaw('id_inventaris, SUM(CAST(jumlah AS UNSIGNED)) as total')
             ->groupBy('id_inventaris')
             ->pluck('total', 'id_inventaris');
@@ -103,7 +122,7 @@ class PeminjamanController extends Controller
                 '=',
                 'peminjaman_detail.id_peminjaman'
             )
-            ->where('peminjaman_inventaris.status', 'dipinjam')
+            ->whereIn('peminjaman_inventaris.status', PeminjamanInventaris::STATUS_MEMAKAI_STOK)
             ->selectRaw('peminjaman_detail.id_inventaris, SUM(peminjaman_detail.jumlah) as total')
             ->groupBy('peminjaman_detail.id_inventaris')
             ->pluck('total', 'id_inventaris');

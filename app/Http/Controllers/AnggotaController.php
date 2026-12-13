@@ -6,6 +6,7 @@ use App\Imports\AnggotaImport;
 use App\Models\DataAnggota;
 use App\Models\Jemaat;
 use App\Models\Kelompok;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -20,6 +21,11 @@ class AnggotaController extends Controller
         $kelompok = Kelompok::whereIn('jemaat_id', $jemaat->pluck('id'))->orderBy('nama')->get(['id', 'jemaat_id', 'nama']);
 
         return view('pages.admin.anggota', compact('jemaat', 'kelompok'));
+    }
+
+    private function pastikanBolehUbah(): void
+    {
+        abort_unless(auth()->user()->bolehUbahAnggota(), 403, User::PESAN_HANYA_LIHAT);
     }
 
     /** Pengurus Jemaat hanya boleh menyentuh anggota jemaatnya sendiri. */
@@ -224,6 +230,8 @@ class AnggotaController extends Controller
 
     public function store(Request $request)
     {
+        $this->pastikanBolehUbah();
+
         $this->kunciJemaat($request);
 
         $validated = $request->validate(
@@ -251,6 +259,8 @@ class AnggotaController extends Controller
 
     public function edit($id)
     {
+        $this->pastikanBolehUbah();
+
         $anggota = $this->anggota()->findOrFail($id);
 
         return response()->json([
@@ -261,6 +271,8 @@ class AnggotaController extends Controller
 
     public function update(Request $request, $id)
     {
+        $this->pastikanBolehUbah();
+
         $anggota = $this->anggota()->findOrFail($id);
 
         $this->kunciJemaat($request);
@@ -292,6 +304,8 @@ class AnggotaController extends Controller
 
     public function destroy($id)
     {
+        $this->pastikanBolehUbah();
+
         $anggota = $this->anggota()->findOrFail($id);
 
         if (\App\Models\Pengurus::where('data_anggota_id', $anggota->id)->exists()) {
@@ -319,6 +333,8 @@ class AnggotaController extends Controller
 
     public function import(Request $request)
     {
+        $this->pastikanBolehUbah();
+
         abort_if($request->user()->jemaat_id, 403);
 
         $request->validate([

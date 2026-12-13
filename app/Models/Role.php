@@ -17,11 +17,12 @@ class Role extends Model
         'linktree' => 'Linktree',
     ];
 
+    // Urutan ini juga urutan menu dan urutan pengisian (lihat User::LANGKAH_AWAL).
     const MENU_KEPENGURUSAN = [
-        'program_kerja' => 'Program Kerja',
         'bidang' => 'Bidang',
         'jabatan' => 'Jabatan',
         'pengurus' => 'Pengurus',
+        'program_kerja' => 'Program Kerja',
         'pendampingan' => 'Rekap Pendampingan',
         'inventaris' => 'Inventaris',
     ];
@@ -35,6 +36,9 @@ class Role extends Model
         'jemaat_pemilihan' => 'Pemilihan Jemaat',
     ];
 
+    /** Menu layanan untuk pengurus; absen dan QR dipisah per periode, linktree dipakai bersama. */
+    const MENU_LAYANAN = ['absen', 'generator_qr', 'linktree'];
+
     protected $fillable = ['nama', 'is_admin', 'menus'];
 
     protected function casts(): array
@@ -44,7 +48,7 @@ class Role extends Model
 
     public function butuhPeriode(): bool
     {
-        return array_intersect([...array_keys(self::MENU_KEPENGURUSAN), 'persetujuan_artikel'], $this->menus ?? []) !== [];
+        return array_intersect([...array_keys(self::MENU_KEPENGURUSAN), ...self::MENU_LAYANAN, 'persetujuan_artikel'], $this->menus ?? []) !== [];
     }
 
     public function butuhJemaat(): bool

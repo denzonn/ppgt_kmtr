@@ -9,7 +9,7 @@ class Pengurus extends Model
 {
     protected $table = 'pengurus';
 
-    protected $fillable = ['periode_id', 'jabatan_id', 'data_anggota_id', 'foto'];
+    protected $fillable = ['periode_id', 'jabatan_id', 'bidang_id', 'data_anggota_id', 'foto'];
 
     protected function nama(): Attribute
     {
@@ -19,6 +19,11 @@ class Pengurus extends Model
     public function jabatan()
     {
         return $this->belongsTo(Jabatan::class);
+    }
+
+    public function bidang()
+    {
+        return $this->belongsTo(Bidang::class);
     }
 
     public function anggota()

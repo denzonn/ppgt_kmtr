@@ -18,24 +18,27 @@ function logTerakhir(): AuditLog
 
 function isianInventaris(array $kondisi): array
 {
-    return ['jenis' => 'PPL', 'nama' => 'Kursi', 'tanggal_perolehan' => '2026-01-01', 'harga' => 1000, 'kondisi' => $kondisi];
+    return ['jenis' => 'PPL', 'nama' => 'Kursi', 'tanggal_perolehan' => '2026-01-01', 'harga' => 1000, 'kondisi' => $kondisi, 'keterangan' => 'Cek rutin'];
 }
 
 beforeEach(function () {
+    Illuminate\Support\Facades\Storage::fake('public');
     $this->admin = User::factory()->admin()->create(['name' => 'Admin Utama']);
-    $this->inv = '/kepengurusan/'.Periode::create(['tahun_mulai' => 2025, 'tahun_selesai' => 2027])->id.'/inventaris';
+    $periode = Periode::create(['tahun_mulai' => 2025, 'tahun_selesai' => 2027]);
+    $this->inv = '/kepengurusan/'.$periode->id.'/inventaris';
+    $this->pengurus = User::factory()->untukPeriode($periode)->create(['name' => 'Pengurus Utama']);
     AuditLog::query()->delete();
 });
 
 test('data baru dicatat beserta siapa yang membuatnya', function () {
-    $this->actingAs($this->admin)
+    $this->actingAs($this->pengurus)
         ->postJson('/data-linktree', ['nama' => 'Warta', 'link' => 'https://ppgt.id/warta'])
         ->assertOk();
 
     $log = AuditLog::where('model', 'Linktree')->first();
     expect($log->aksi)->toBe('dibuat');
-    expect($log->user_id)->toBe($this->admin->id);
-    expect($log->user_nama)->toBe('Admin Utama');
+    expect($log->user_id)->toBe($this->pengurus->id);
+    expect($log->user_nama)->toBe('Pengurus Utama');
     expect($log->label)->toBe('Warta');
     expect($log->model_id)->toBe(Linktree::first()->id);
     expect($log->perubahan['link']['baru'])->toBe('https://ppgt.id/warta');
@@ -45,7 +48,7 @@ test('perubahan hanya mencatat kolom yang berubah, nilai lama dan baru', functio
     $item = Linktree::create(['nama' => 'Lama', 'link' => 'https://ppgt.id/a']);
     AuditLog::query()->delete();
 
-    $this->actingAs($this->admin)
+    $this->actingAs($this->pengurus)
         ->putJson("/data-linktree/{$item->id}", ['nama' => 'Baru', 'link' => 'https://ppgt.id/a'])
         ->assertOk();
 
@@ -57,7 +60,7 @@ test('perubahan hanya mencatat kolom yang berubah, nilai lama dan baru', functio
 test('penghapusan menyimpan isi data yang dihapus', function () {
     $item = Linktree::create(['nama' => 'Warta', 'link' => 'https://ppgt.id/a']);
 
-    $this->actingAs($this->admin)->deleteJson("/data-linktree/{$item->id}")->assertOk();
+    $this->actingAs($this->pengurus)->deleteJson("/data-linktree/{$item->id}")->assertOk();
 
     $log = logTerakhir();
     expect($log->aksi)->toBe('dihapus');
@@ -69,7 +72,7 @@ test('penyimpanan tanpa perubahan tidak menambah catatan', function () {
     $item = Linktree::create(['nama' => 'Warta', 'link' => 'https://ppgt.id/a']);
     AuditLog::query()->delete();
 
-    $this->actingAs($this->admin)
+    $this->actingAs($this->pengurus)
         ->putJson("/data-linktree/{$item->id}", ['nama' => 'Warta', 'link' => 'https://ppgt.id/a'])
         ->assertOk();
 
@@ -78,7 +81,7 @@ test('penyimpanan tanpa perubahan tidak menambah catatan', function () {
 
 test('isian publik tanpa login tetap dicatat', function () {
     Jemaat::create(['nama' => 'Jemaat A']);
-    $absen = Absen::create(['nama' => 'Ibadah', 'token' => 'tokenaudit', 'jabatan' => ['Anggota']]);
+    $absen = Absen::create(['nama' => 'Ibadah', 'token' => 'tokenaudit', 'jabatan' => ['Anggota'], 'periode_id' => Periode::value('id')]);
     AuditLog::query()->delete();
 
     $this->post('/absen/tokenaudit', [
@@ -136,7 +139,7 @@ test('login, login gagal, dan logout dicatat', function () {
 
 test('perubahan jumlah kondisi inventaris dicatat hanya yang berubah', function () {
     $this->actingAs($this->admin)
-        ->postJson($this->inv, isianInventaris(['Baik' => 5, 'Rusak' => 1, 'Hilang' => 0]))
+        ->postJson($this->inv, denganFoto(isianInventaris(['Baik' => 5, 'Rusak' => 1, 'Hilang' => 0])))
         ->assertOk();
     $item = Inventaris::first();
     AuditLog::query()->delete();
@@ -156,21 +159,22 @@ test('perubahan jumlah kondisi inventaris dicatat hanya yang berubah', function 
 
 test('kondisi yang dijadikan nol atau tidak dikirim terhapus dan dicatat', function () {
     $this->actingAs($this->admin)
-        ->postJson($this->inv, isianInventaris(['Baik' => 5, 'Rusak' => 1, 'Hilang' => 2]))
+        ->postJson($this->inv, denganFoto(isianInventaris(['Baik' => 5, 'Kurang Baik' => 2])))
         ->assertOk();
     $item = Inventaris::first();
     AuditLog::query()->delete();
 
+    // Kurang Baik masih boleh dikurangi (misalnya sudah diperbaiki), rusak dan hilang tidak.
     $this->actingAs($this->admin)
-        ->putJson("{$this->inv}/{$item->id}", isianInventaris(['Baik' => 5, 'Rusak' => 0]))
+        ->putJson("{$this->inv}/{$item->id}", isianInventaris(['Baik' => 7]))
         ->assertOk();
 
     expect(InventarisKondisi::where('id_inventaris', $item->id)->pluck('kondisi')->all())->toBe(['Baik']);
-    expect(AuditLog::where('model', 'InventarisKondisi')->pluck('aksi')->all())->toBe(['dihapus', 'dihapus']);
+    expect(AuditLog::where('model', 'InventarisKondisi')->pluck('aksi')->all())->toBe(['diubah', 'dihapus']);
 });
 
 test('menghapus inventaris dicatat dan kondisinya tetap tersimpan', function () {
-    $this->actingAs($this->admin)->postJson($this->inv, isianInventaris(['Baik' => 5]))->assertOk();
+    $this->actingAs($this->admin)->postJson($this->inv, denganFoto(isianInventaris(['Baik' => 5])))->assertOk();
     $item = Inventaris::first();
     AuditLog::query()->delete();
 
@@ -186,7 +190,7 @@ test('mengatur urutan linktree mencatat item yang berpindah', function () {
     $c = Linktree::create(['nama' => 'C', 'link' => 'https://ppgt.id/c', 'urutan' => 3]);
     AuditLog::query()->delete();
 
-    $this->actingAs($this->admin)
+    $this->actingAs($this->pengurus)
         ->putJson('/data-linktree/urutan', ['ids' => [$b->id, $a->id, $c->id]])
         ->assertOk();
 
@@ -197,7 +201,7 @@ test('mengatur urutan linktree mencatat item yang berpindah', function () {
 test('kegagalan mencatat tidak menggagalkan penyimpanan data', function () {
     AuditLog::creating(fn () => throw new RuntimeException('gagal'));
 
-    $this->actingAs($this->admin)
+    $this->actingAs($this->pengurus)
         ->postJson('/data-linktree', ['nama' => 'Warta', 'link' => 'https://ppgt.id/warta'])
         ->assertOk();
 

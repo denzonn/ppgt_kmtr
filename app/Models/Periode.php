@@ -14,6 +14,13 @@ class Periode extends Model
         return Attribute::get(fn () => "{$this->tahun_mulai}-{$this->tahun_selesai}");
     }
 
+    /** Periode yang mencakup tahun ini, atau periode terbaru bila tidak ada. */
+    public static function berjalan(): ?self
+    {
+        return static::where('tahun_mulai', '<=', now()->year)->where('tahun_selesai', '>=', now()->year)->orderByDesc('tahun_mulai')->first()
+            ?? static::orderByDesc('tahun_mulai')->first();
+    }
+
     public function isBerjalan(): bool
     {
         return $this->tahun_mulai <= now()->year && now()->year <= $this->tahun_selesai;

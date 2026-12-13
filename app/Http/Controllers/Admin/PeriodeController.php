@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Absen;
 use App\Models\Bidang;
 use App\Models\Periode;
+use App\Models\QRCodeLink;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -77,11 +79,24 @@ class PeriodeController extends Controller
         ])['bidangs'];
         $data = $this->validated($request);
 
-        DB::transaction(function () use ($data, $bidangs) {
-            Periode::create($data)->bidangs()->createMany(
-                array_map(fn ($nama) => ['nama' => $nama], $bidangs)
-            );
+        $belumSerahTerima = Periode::get()->reject->sudahSerahTerima();
+
+        $baru = DB::transaction(function () use ($data, $bidangs) {
+            $periode = Periode::create($data);
+            $periode->bidangs()->createMany(array_map(fn ($nama) => ['nama' => $nama], $bidangs));
+
+            return $periode;
         });
+
+        foreach ($belumSerahTerima->filter->sudahSerahTerima() as $lama) {
+            \App\Support\Notifikasi::kirim(
+                \App\Models\User::where('periode_id', $lama->id)->get(),
+                'Serah terima periode',
+                "Periode {$baru->nama} sudah dibuat. Data periode {$lama->nama} sekarang hanya bisa dilihat.",
+                route('dashboard'),
+                'fa-right-left'
+            );
+        }
 
         return response()->json(['status' => true, 'message' => 'Periode berhasil ditambahkan.']);
     }
@@ -133,6 +148,13 @@ class PeriodeController extends Controller
             return response()->json([
                 'status' => false,
                 'message' => 'Periode masih memiliki riwayat inventaris dan belum dapat dihapus.',
+            ], 422);
+        }
+
+        if (Absen::where('periode_id', $periode->id)->exists() || QRCodeLink::where('periode_id', $periode->id)->exists() || \App\Models\PeminjamanInventaris::where('periode_id', $periode->id)->exists()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Periode masih memiliki absen, QR Code, atau peminjaman dan belum dapat dihapus.',
             ], 422);
         }
 

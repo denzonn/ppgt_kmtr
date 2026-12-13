@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Absen;
+use App\Models\Periode;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -11,14 +13,21 @@ use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class AbsenController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return view('pages.admin.absen');
+        $user = $request->user();
+
+        return view('pages.admin.absen', [
+            'bolehKelola' => $user->bolehKelolaLayanan(),
+            'periodes' => $user->isAdmin() ? Periode::orderByDesc('tahun_mulai')->get() : collect(),
+        ]);
     }
 
     public function getData(Request $request)
     {
-        $data = Absen::withCount('peserta')
+        $data = Absen::terlihatOleh($request->user(), $request->integer('periode_id'))
+            ->with('periode')
+            ->withCount('peserta')
             ->when($request->filled('search'), fn ($q) => $q->where('nama', 'like', "%{$request->search}%"))
             ->latest('id')
             ->paginate(12);
@@ -28,6 +37,7 @@ class AbsenController extends Controller
             'data' => collect($data->items())->map(fn (Absen $absen) => $absen->toArray() + [
                 'link' => route('absen.isi', $absen->token),
                 'qr_url' => route('absen.qr', $absen),
+                'periode_nama' => $absen->periode?->nama,
             ]),
             'total' => $data->total(),
             'current_page' => $data->currentPage(),
@@ -37,34 +47,45 @@ class AbsenController extends Controller
 
     public function store(Request $request)
     {
-        Absen::create($this->validasi($request) + ['token' => Str::random(16)]);
+        $user = $request->user();
+        abort_unless($user->bolehKelolaLayanan(), 403, User::PESAN_HANYA_LIHAT);
+
+        Absen::create($this->validasi($request) + ['token' => Str::random(16), 'periode_id' => $user->periode_id]);
 
         return response()->json(['status' => true, 'message' => 'Absen berhasil dibuat.']);
     }
 
-    public function show(Absen $absen)
+    public function show(Request $request, Absen $absen)
     {
+        $absen->pastikanBoleh($request->user());
+
         return response()->json($absen);
     }
 
     public function update(Request $request, Absen $absen)
     {
+        $absen->pastikanBoleh($request->user(), ubah: true);
+
         // Token tidak diubah supaya QR yang sudah dibagikan tetap berlaku.
         $absen->update($this->validasi($request));
 
         return response()->json(['status' => true, 'message' => 'Absen berhasil diperbarui.']);
     }
 
-    public function destroy(Absen $absen)
+    public function destroy(Request $request, Absen $absen)
     {
+        $absen->pastikanBoleh($request->user(), ubah: true);
+
         $absen->delete();
 
         return response()->json(['status' => true, 'message' => 'Absen berhasil dihapus.']);
     }
 
     // QR dibuat saat diminta, jadi selalu mengikuti alamat web yang sedang dibuka.
-    public function qr(Absen $absen)
+    public function qr(Request $request, Absen $absen)
     {
+        $absen->pastikanBoleh($request->user());
+
         $svg = QrCode::format('svg')
             ->size(500)
             ->margin(2)
@@ -74,8 +95,10 @@ class AbsenController extends Controller
         return response((string) $svg)->header('Content-Type', 'image/svg+xml');
     }
 
-    public function peserta(Absen $absen)
+    public function peserta(Request $request, Absen $absen)
     {
+        $absen->pastikanBoleh($request->user());
+
         return response()->json([
             'status' => true,
             'data' => $absen->peserta()->latest('id')->get(['nama', 'jenis_kelamin', 'asal_jemaat', 'alamat', 'jabatan']),

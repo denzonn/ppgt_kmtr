@@ -5,7 +5,7 @@
     $menuKepengurusan = [];
 
     if ($periodeAktif) {
-        foreach (['program_kerja' => ['Program Kerja', 'fa-clipboard-list'], 'bidang' => ['Bidang', 'fa-sitemap'], 'jabatan' => ['Jabatan', 'fa-id-badge'], 'pengurus' => ['Pengurus', 'fa-user-tie'], 'pendampingan' => ['Rekap Pendampingan', 'fa-handshake-angle']] as $kunci => [$label, $ikon]) {
+        foreach (['bidang' => ['Bidang', 'fa-sitemap'], 'jabatan' => ['Jabatan', 'fa-id-badge'], 'pengurus' => ['Pengurus', 'fa-user-tie'], 'program_kerja' => ['Program Kerja', 'fa-clipboard-list'], 'pendampingan' => ['Rekap Pendampingan', 'fa-handshake-angle']] as $kunci => [$label, $ikon]) {
             $menuKepengurusan[] = ['izin' => $kunci, 'label' => $label, 'ikon' => $ikon, 'url' => route('kepengurusan.' . $kunci . '.index', $periodeAktif), 'halaman' => [$kunci]];
         }
     }
@@ -40,6 +40,7 @@
         ['kunci' => 'administrasi', 'label' => 'Administrasi', 'ikon' => 'fa-shield-halved', 'item' => [
             ['izin' => 'admin', 'label' => 'Manajemen Role', 'ikon' => 'fa-user-shield', 'url' => route('role.index'), 'halaman' => ['role']],
             ['izin' => 'admin', 'label' => 'Master Periode', 'ikon' => 'fa-calendar-days', 'url' => route('periode.index'), 'halaman' => ['periode']],
+            ['izin' => 'admin', 'label' => 'Master Jemaat', 'ikon' => 'fa-church', 'url' => route('master_jemaat.index'), 'halaman' => ['master_jemaat']],
             ['izin' => 'admin', 'label' => 'Master Pengguna', 'ikon' => 'fa-user-gear', 'url' => route('pengguna.index'), 'halaman' => ['pengguna']],
             ['izin' => 'admin', 'label' => 'Audit Log', 'ikon' => 'fa-clock-rotate-left', 'url' => route('audit_log.index'), 'halaman' => ['audit_log']],
         ]],
@@ -51,6 +52,11 @@
         'admin' => auth()->user()->isAdmin(),
         default => auth()->user()->bisaMenu($menu['izin']),
     };
+
+    // Menu bergembok tetap tampil tetapi tidak bisa dibuka sampai bidang, jabatan, dan pengurus terisi.
+    $langkahAwal = auth()->user()->langkahAwal();
+    $terkunci = fn (array $menu) => $langkahAwal && ! in_array($menu['izin'], ['semua', 'admin'], true) && auth()->user()->menuTerkunci($menu['izin']);
+    $tampil = fn (array $menu) => $bolehBuka($menu) || $terkunci($menu);
 @endphp
 
 {{-- Overlay Mobile --}}
@@ -105,7 +111,7 @@
             @foreach ($daftarMenu as $menu)
                 @php
                     if ($menu['ringkas'] ?? false) {
-                        $bolehRingkas = array_filter($menu['item'], $bolehBuka);
+                        $bolehRingkas = array_filter($menu['item'], $tampil);
 
                         if (count($bolehRingkas) === 1) {
                             $menu = ['label' => $menu['label'], 'ikon' => $menu['ikon']] + reset($bolehRingkas);
@@ -115,7 +121,7 @@
 
                 @if (isset($menu['item']))
                     @php
-                        $itemBoleh = array_filter($menu['item'], $bolehBuka);
+                        $itemBoleh = array_filter($menu['item'], $tampil);
                         $grupTerbuka = in_array($page, array_merge(...array_values(array_column($itemBoleh, 'halaman')) ?: [[]]), true);
                     @endphp
 
@@ -148,6 +154,10 @@
                                     <div class="ml-5 space-y-1 border-l-2 border-slate-200 py-1 pl-4">
 
                                         @foreach ($itemBoleh as $item)
+                                            @if ($terkunci($item))
+                                                @include('includes.menu-terkunci', ['menu' => $item, 'kecil' => true])
+                                                @continue
+                                            @endif
                                             <a href="{{ $item['url'] }}"
                                                 class="flex items-center gap-3 rounded-xl px-4 py-2.5
                                                 text-sm transition-all duration-200 ease-in-out
@@ -167,6 +177,8 @@
 
                         </div>
                     @endif
+                @elseif ($terkunci($menu))
+                    @include('includes.menu-terkunci', ['menu' => $menu, 'kecil' => false])
                 @elseif ($bolehBuka($menu))
                     <a href="{{ $menu['url'] }}"
                         class="flex items-center gap-3 rounded-xl px-4 py-3

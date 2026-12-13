@@ -27,7 +27,7 @@ class PendampinganController extends Controller
             ->get();
 
         // Nama dihitung tanpa membedakan huruf besar kecil, tetapi ditampilkan seperti tulisan pertamanya.
-        $peringkat = $kegiatan->flatMap->hadir
+        $hitung = fn (string $kolom) => $kegiatan->flatMap(fn ($k) => $k->{$kolom} ?? [])
             ->groupBy(fn ($nama) => mb_strtolower($nama))
             ->map(fn ($kelompok) => ['nama' => $kelompok->first(), 'jumlah' => $kelompok->count()])
             ->sortByDesc('jumlah')
@@ -40,7 +40,8 @@ class PendampinganController extends Controller
             'perTanggal' => $kegiatan->groupBy(fn ($k) => $k->tanggal->toDateString()),
             'jumlahKegiatan' => $kegiatan->count(),
             'jumlahKehadiran' => $kegiatan->sum(fn ($k) => count($k->hadir)),
-            'peringkat' => $peringkat,
+            'peringkat' => $hitung('hadir'),
+            'peringkatSambutan' => $hitung('sambutan'),
             'botAktif' => BotPendampingan::aktif(),
         ]);
     }

@@ -2,17 +2,19 @@
 
 use App\Models\Absen;
 use App\Models\Jemaat;
+use App\Models\Periode;
 use App\Models\Role;
 use App\Models\User;
 
 beforeEach(function () {
-    $this->admin = User::factory()->admin()->create();
+    $this->periode = Periode::create(['tahun_mulai' => 2025, 'tahun_selesai' => 2027]);
+    $this->pengurus = User::factory()->untukPeriode($this->periode)->create();
     Jemaat::create(['nama' => 'Jemaat Maranatha']);
 });
 
 function buatAbsen(): Absen
 {
-    return Absen::create(['nama' => 'Ibadah Pemuda', 'token' => 'tokenabsen123456', 'jabatan' => ['Ketua', 'Anggota']]);
+    return Absen::create(['nama' => 'Ibadah Pemuda', 'token' => 'tokenabsen123456', 'jabatan' => ['Ketua', 'Anggota'], 'periode_id' => Periode::value('id')]);
 }
 
 function isian(array $ubah = []): array
@@ -20,8 +22,8 @@ function isian(array $ubah = []): array
     return $ubah + ['nama' => 'Budi', 'jenis_kelamin' => 'Laki-laki', 'asal_jemaat' => 'Jemaat Maranatha', 'alamat' => 'Jl. Merdeka 1', 'jabatan' => 'Anggota'];
 }
 
-test('admin membuat absen dan pilihan jabatan dipisah koma', function () {
-    $this->actingAs($this->admin)
+test('pengurus membuat absen dan pilihan jabatan dipisah koma', function () {
+    $this->actingAs($this->pengurus)
         ->postJson('/data-absen', ['nama' => 'Ibadah Pemuda', 'jabatan' => ' Ketua, Anggota ,,Ketua'])
         ->assertOk();
 
@@ -31,7 +33,7 @@ test('admin membuat absen dan pilihan jabatan dipisah koma', function () {
 });
 
 test('jabatan yang hanya berisi koma ditolak', function () {
-    $this->actingAs($this->admin)
+    $this->actingAs($this->pengurus)
         ->postJson('/data-absen', ['nama' => 'Ibadah', 'jabatan' => ' , ,'])
         ->assertUnprocessable()->assertJsonValidationErrors('jabatan');
 });
@@ -39,7 +41,7 @@ test('jabatan yang hanya berisi koma ditolak', function () {
 test('mengubah absen tidak mengubah alamat QR yang sudah dibagikan', function () {
     $absen = buatAbsen();
 
-    $this->actingAs($this->admin)
+    $this->actingAs($this->pengurus)
         ->putJson("/data-absen/{$absen->id}", ['nama' => 'Ibadah Baru', 'jabatan' => 'Ketua'])
         ->assertOk();
 
@@ -49,15 +51,15 @@ test('mengubah absen tidak mengubah alamat QR yang sudah dibagikan', function ()
     expect($absen->token)->toBe('tokenabsen123456');
 });
 
-test('admin membuka halaman absen dari menu samping', function () {
-    $this->actingAs($this->admin)->get('/data-absen')
+test('pengurus membuka halaman absen dari menu samping', function () {
+    $this->actingAs($this->pengurus)->get('/data-absen')
         ->assertOk()->assertSee('Buat Absen')->assertSee(route('absen.index'));
 });
 
 test('QR tampil sebagai gambar SVG', function () {
     $absen = buatAbsen();
 
-    $this->actingAs($this->admin)->get("/data-absen/{$absen->id}/qr")
+    $this->actingAs($this->pengurus)->get("/data-absen/{$absen->id}/qr")
         ->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
 });
 
@@ -148,13 +150,13 @@ test('jenis kelamin, jemaat, dan jabatan di luar pilihan ditolak', function (str
     expect($absen->peserta()->count())->toBe(0);
 })->with(['jenis_kelamin', 'asal_jemaat', 'jabatan']);
 
-test('admin melihat daftar peserta satu kegiatan saja', function () {
+test('pengurus melihat daftar peserta satu kegiatan saja', function () {
     $absen = buatAbsen();
     $absen->peserta()->create(isian());
-    $lain = Absen::create(['nama' => 'Lain', 'token' => 'tokenlain', 'jabatan' => ['Anggota']]);
+    $lain = Absen::create(['nama' => 'Lain', 'token' => 'tokenlain', 'jabatan' => ['Anggota'], 'periode_id' => $this->periode->id]);
     $lain->peserta()->create(isian(['nama' => 'Orang Lain']));
 
-    $this->actingAs($this->admin)->getJson("/data-absen/{$absen->id}/peserta")
+    $this->actingAs($this->pengurus)->getJson("/data-absen/{$absen->id}/peserta")
         ->assertOk()->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.nama', 'Budi')
         ->assertJsonPath('data.0.jenis_kelamin', 'Laki-laki');
@@ -164,7 +166,7 @@ test('daftar absen menyertakan jumlah peserta', function () {
     $absen = buatAbsen();
     $absen->peserta()->create(isian());
 
-    $this->actingAs($this->admin)->getJson('/data-absen/data')
+    $this->actingAs($this->pengurus)->getJson('/data-absen/data')
         ->assertOk()->assertJsonPath('data.0.peserta_count', 1);
 });
 
@@ -172,7 +174,7 @@ test('menghapus absen ikut menghapus pesertanya', function () {
     $absen = buatAbsen();
     $absen->peserta()->create(isian());
 
-    $this->actingAs($this->admin)->deleteJson("/data-absen/{$absen->id}")->assertOk();
+    $this->actingAs($this->pengurus)->deleteJson("/data-absen/{$absen->id}")->assertOk();
 
     $this->assertDatabaseCount('absen', 0);
     $this->assertDatabaseCount('absen_peserta', 0);

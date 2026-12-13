@@ -31,222 +31,109 @@
 
             <div class="space-y-6 p-6">
 
-                {{-- Foto --}}
-                <div class="flex justify-center">
-                    <div class="text-center">
-                        <label class="mb-3 block text-sm font-semibold text-slate-700">
-                            Foto Inventaris
-                            <span class="text-slate-400">(opsional)</span>
-                        </label>
-
+                {{-- Informasi barang: foto di kiri, isian di kanan --}}
+                <div class="grid gap-5 md:grid-cols-[10rem_1fr]">
+                    <div>
+                        <p class="mb-1.5 text-sm font-semibold text-slate-700">Foto <span class="text-red-500">*</span></p>
                         <label for="foto"
-                            class="group relative flex h-36 w-36 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 transition hover:border-primary hover:bg-primary/5 md:h-40 md:w-40">
-
+                            class="group relative flex aspect-square w-full cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 transition hover:border-primary hover:bg-primary/5 sm:w-40">
                             <img id="previewFoto" src="{{ asset('images/no-image.svg') }}" alt="Preview foto inventaris"
-                                class="hidden h-full w-full rounded-xl object-cover">
-
-                            <div id="placeholderFoto" class="text-center">
-                                <div
-                                    class="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-white text-slate-400 shadow-sm transition group-hover:text-primary">
-                                    <i class="fa-solid fa-camera text-xl"></i>
-                                </div>
-
-                                <p class="mt-3 text-xs text-slate-500 md:text-sm">
-                                    Klik untuk menambah foto
-                                </p>
+                                class="hidden h-full w-full object-cover">
+                            <div id="placeholderFoto" class="px-3 text-center">
+                                <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-white text-slate-400 shadow-sm transition group-hover:text-primary">
+                                    <i class="fa-solid fa-camera text-lg"></i>
+                                </span>
+                                <p class="mt-2 text-xs text-slate-500">Klik untuk memilih foto</p>
                             </div>
                         </label>
-
-                        <input type="file" id="foto" name="foto"
-                            accept="image/jpeg,image/png,image/jpg,image/gif" capture="environment"
-                            class="hidden">
-
-                        <p class="mt-2 text-xs text-slate-400">
-                            JPG, PNG, GIF. Maksimal 2 MB.
-                        </p>
-                    </div>
-                </div>
-
-                <div class="border-t border-slate-100"></div>
-
-                {{-- Informasi Inventaris --}}
-                <div>
-                    <div class="mb-4 flex items-center gap-2">
-                        <i class="fas fa-circle-info text-primary"></i>
-                        <h3 class="font-bold text-slate-800">Informasi Inventaris</h3>
+                        <input type="file" id="foto" name="foto" accept="image/jpeg,image/png,image/jpg,image/gif" capture="environment" class="hidden">
+                        <p class="mt-1.5 text-[11px] text-slate-400">JPG, PNG, GIF. Maks. 2 MB.</p>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-
-                        {{-- Jenis --}}
+                    <div class="grid content-start gap-4 sm:grid-cols-2">
                         <div class="sm:col-span-2">
-                            <label for="jenis" class="mb-1.5 block text-sm font-semibold text-slate-700">
-                                Jenis Inventaris
-                                <span class="text-red-500">*</span>
-                            </label>
-
+                            <label for="jenis" class="mb-1.5 block text-sm font-semibold text-slate-700">Jenis <span class="text-red-500">*</span></label>
                             <select id="jenis" name="jenis" required
                                 class="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10">
-
-                                <option value="">Pilih Jenis Inventaris</option>
-
-                                <option value="PAK">
-                                    PAK - Perlengkapan Administrasi Kesekretariatan
-                                </option>
-
-                                <option value="PDP">
-                                    PDP - Perlengkapan Dapur Perkakas
-                                </option>
-
-                                <option value="PPL">
-                                    PPL - Perlengkapan Penunjang Lainnya
-                                </option>
+                                <option value="">Pilih jenis inventaris</option>
+                                <option value="PAK">PAK - Perlengkapan Administrasi Kesekretariatan</option>
+                                <option value="PDP">PDP - Perlengkapan Dapur Perkakas</option>
+                                <option value="PPL">PPL - Perlengkapan Penunjang Lainnya</option>
                             </select>
-
-                            <p class="mt-2 text-xs text-slate-500">
-                                Kode inventaris akan dibuat otomatis berdasarkan jenis yang dipilih.
-                            </p>
+                            <p class="mt-1.5 text-[11px] text-slate-400">Kode inventaris dibuat otomatis dari jenis.</p>
                         </div>
 
-                        {{-- Nama --}}
-                        <div>
-                            <label for="nama" class="mb-1.5 block text-sm font-semibold text-slate-700">
-                                Nama Inventaris
-                                <span class="text-red-500">*</span>
-                            </label>
-
-                            <input type="text" id="nama" name="nama" required maxlength="255"
-                                placeholder="Masukkan nama inventaris"
+                        <div class="sm:col-span-2">
+                            <label for="nama" class="mb-1.5 block text-sm font-semibold text-slate-700">Nama <span class="text-red-500">*</span></label>
+                            <input type="text" id="nama" name="nama" required maxlength="255" placeholder="Contoh: Kain Serbet"
                                 class="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10">
                         </div>
 
-                        {{-- Harga --}}
                         <div>
-                            <label for="harga" class="mb-1.5 block text-sm font-semibold text-slate-700">
-                                Harga
-                                <span class="text-red-500">*</span>
-                            </label>
-
+                            <label for="harga" class="mb-1.5 block text-sm font-semibold text-slate-700">Harga <span class="text-red-500">*</span></label>
                             <div class="relative">
-                                <span
-                                    class="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-500">
-                                    Rp
-                                </span>
-
-                                <input type="text" id="harga" name="harga" required inputmode="numeric"
-                                    autocomplete="off" placeholder="Contoh: 50.000"
-                                    class="w-full rounded-xl border border-slate-200 py-2.5 pl-12 pr-4 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10">
+                                <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-400">Rp</span>
+                                <input type="text" id="harga" name="harga" required inputmode="numeric" autocomplete="off" placeholder="50.000"
+                                    class="w-full rounded-xl border border-slate-200 py-2.5 pl-11 pr-4 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10">
                             </div>
                         </div>
 
-                        {{-- Tanggal Perolehan --}}
-                        <div class="sm:col-span-2">
-                            <label for="tanggal_perolehan" class="mb-1.5 block text-sm font-semibold text-slate-700">
-                                Tanggal Perolehan
-                                <span class="text-red-500">*</span>
-                            </label>
-
+                        <div>
+                            <label for="tanggal_perolehan" class="mb-1.5 block text-sm font-semibold text-slate-700">Tanggal Perolehan <span class="text-red-500">*</span></label>
                             <input type="date" id="tanggal_perolehan" name="tanggal_perolehan" required
                                 class="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10">
                         </div>
                     </div>
                 </div>
 
-                <div class="border-t border-slate-100"></div>
-
-                {{-- Kondisi --}}
-                <div>
-                    <div class="mb-4 flex items-center gap-2">
-                        <i class="fas fa-clipboard-check text-primary"></i>
-                        <h3 class="font-bold text-slate-800">Jumlah Berdasarkan Kondisi</h3>
+                {{-- Jumlah dan kondisi, bentuknya sama dengan isian di atas --}}
+                <div class="border-t border-slate-100 pt-5">
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="jumlahTotal" class="mb-1.5 block text-sm font-semibold text-slate-700">Jumlah Total <span class="text-red-500">*</span></label>
+                            <input type="number" id="jumlahTotal" placeholder="Contoh: 10" min="1" required
+                                class="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10">
+                        </div>
+                        <div>
+                            <label for="kondisiBaik" class="mb-1.5 block text-sm font-semibold text-slate-700">Baik <span class="font-normal text-slate-400">(otomatis)</span></label>
+                            <input type="number" id="kondisiBaik" name="kondisi[Baik]" readonly tabindex="-1" placeholder="0"
+                                class="w-full cursor-default rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-700 outline-none">
+                        </div>
                     </div>
 
-                    <p class="-mt-2 mb-4 text-xs text-slate-500">
-                        Isi jumlah barang kondisi Baik. Klik tombol di bawah untuk mengisi kondisi lainnya.
-                    </p>
-
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-
-                        {{-- Baik --}}
-                        <div class="rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
-                            <label for="kondisiBaik" class="mb-2 block text-sm font-semibold text-emerald-700">
-                                <i class="fa-solid fa-circle-check mr-1"></i>
-                                Baik
-                            </label>
-
-                            <input type="number" id="kondisiBaik" placeholder="Masukkan jumlah" name="kondisi[Baik]"
-                                min="0"
-                                class="w-full rounded-lg border border-emerald-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10">
-                        </div>
-
-                        {{-- Kurang Baik --}}
-                        <div id="boxKondisiKurangBaik" class="hidden rounded-xl border border-amber-100 bg-amber-50/50 p-4">
-                            <label for="kondisiKurangBaik" class="mb-2 block text-sm font-semibold text-amber-700">
-                                <i class="fa-solid fa-circle-exclamation mr-1"></i>
-                                Kurang Baik
-                            </label>
-
-                            <input type="number" id="kondisiKurangBaik" placeholder="Masukkan jumlah" name="kondisi[Kurang Baik]"
-                                min="0"
-                                class="w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10">
-                        </div>
-
-                        {{-- Rusak --}}
-                        <div id="boxKondisiRusak" class="hidden rounded-xl border border-red-100 bg-red-50/50 p-4">
-                            <label for="kondisiRusak" class="mb-2 block text-sm font-semibold text-red-700">
-                                <i class="fa-solid fa-circle-xmark mr-1"></i>
-                                Rusak
-                            </label>
-
-                            <input type="number" id="kondisiRusak" placeholder="Masukkan jumlah" name="kondisi[Rusak]"
-                                min="0"
-                                class="w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-red-500 focus:ring-4 focus:ring-red-500/10">
-                        </div>
-
-                        {{-- Hilang --}}
-                        <div id="boxKondisiHilang" class="hidden rounded-xl border border-slate-200 bg-slate-50 p-4">
-                            <label for="kondisiHilang" class="mb-2 block text-sm font-semibold text-slate-700">
-                                <i class="fa-solid fa-box-open mr-1"></i>
-                                Hilang
-                            </label>
-
-                            <input type="number" id="kondisiHilang" placeholder="Masukkan jumlah" name="kondisi[Hilang]"
-                                min="0"
-                                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10">
-                        </div>
-
+                    <div class="mt-4 grid gap-4 sm:grid-cols-3">
+                        @foreach ([['kondisiKurangBaik', 'Kurang Baik'], ['kondisiRusak', 'Rusak'], ['kondisiHilang', 'Hilang']] as [$idKondisi, $labelKondisi])
+                            <div data-baris>
+                                <label for="{{ $idKondisi }}" class="mb-1.5 block text-sm font-semibold text-slate-700">{{ $labelKondisi }}</label>
+                                <div class="flex items-center rounded-xl border border-slate-200">
+                                    <button type="button" data-langkah="-1" data-target="#{{ $idKondisi }}" aria-label="Kurangi {{ $labelKondisi }}"
+                                        class="flex h-10 w-11 shrink-0 items-center justify-center rounded-l-xl text-slate-500 transition hover:bg-slate-100 hover:text-primary disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent">
+                                        <i class="fas fa-minus text-xs"></i>
+                                    </button>
+                                    <input type="number" id="{{ $idKondisi }}" name="kondisi[{{ $labelKondisi }}]" value="0" min="0" readonly tabindex="-1"
+                                        class="min-w-0 flex-1 border-0 bg-transparent p-0 text-center text-sm font-semibold text-slate-800 [appearance:textfield] focus:ring-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none">
+                                    <button type="button" data-langkah="1" data-target="#{{ $idKondisi }}" aria-label="Tambah {{ $labelKondisi }}"
+                                        class="flex h-10 w-11 shrink-0 items-center justify-center rounded-r-xl text-slate-500 transition hover:bg-slate-100 hover:text-primary disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent">
+                                        <i class="fas fa-plus text-xs"></i>
+                                    </button>
+                                </div>
+                                <p data-kunci class="mt-1.5 hidden text-[11px] text-slate-500"></p>
+                            </div>
+                        @endforeach
                     </div>
 
-                    {{-- Tombol untuk menampilkan input kondisi lainnya --}}
-                    <div class="mt-4 flex flex-wrap gap-2">
-                        <button type="button" aria-controls="boxKondisiKurangBaik" aria-expanded="false"
-                            class="btnKondisi inline-flex items-center rounded-lg border border-amber-200 text-amber-700 hover:bg-amber-50 px-3 py-2 text-xs font-semibold transition">
-                            <i class="fas fa-plus mr-2"></i>
-                            Kurang Baik
-                        </button>
-                        <button type="button" aria-controls="boxKondisiRusak" aria-expanded="false"
-                            class="btnKondisi inline-flex items-center rounded-lg border border-red-200 text-red-700 hover:bg-red-50 px-3 py-2 text-xs font-semibold transition">
-                            <i class="fas fa-plus mr-2"></i>
-                            Rusak
-                        </button>
-                        <button type="button" aria-controls="boxKondisiHilang" aria-expanded="false"
-                            class="btnKondisi inline-flex items-center rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 px-3 py-2 text-xs font-semibold transition">
-                            <i class="fas fa-plus mr-2"></i>
-                            Hilang
-                        </button>
-                    </div>
+                    <p id="pesanKondisi" class="mt-2 hidden text-xs font-semibold text-red-600"><i class="fas fa-triangle-exclamation mr-1"></i>Kurang baik, rusak, dan hilang melebihi jumlah total.</p>
+                    <p class="mt-2 text-[11px] text-slate-400">Semua dihitung baik dulu. Kurang baik, rusak, dan hilang diatur dengan tombol − / +, jumlah baik menyesuaikan.</p>
                 </div>
 
                 {{-- Keterangan masuk ke riwayat barang --}}
                 <div>
-                    <label for="keterangan" class="mb-2 block text-sm font-semibold text-slate-700">
-                        Keterangan
-                        <span class="text-slate-400">(opsional)</span>
+                    <label for="keterangan" class="mb-1.5 block text-sm font-semibold text-slate-700">
+                        Keterangan <span id="tandaKeterangan" class="font-normal text-slate-400">(opsional)</span>
                     </label>
-                    <input type="text" id="keterangan" name="keterangan" maxlength="255"
-                        placeholder="Contoh: 2 kursi patah waktu retreat"
-                        class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-700 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10">
-                    <p class="mt-1.5 text-xs text-slate-400">Dicatat di riwayat barang saat kondisinya berubah.</p>
+                    <input type="text" id="keterangan" name="keterangan" maxlength="255" placeholder="Contoh: 2 kursi patah waktu retreat"
+                        class="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none transition focus:border-primary focus:ring-4 focus:ring-primary/10">
+                    <p class="mt-1.5 text-[11px] text-slate-400">Wajib kalau ada yang kurang baik, rusak, atau hilang. Tampil di daftar barang.</p>
                 </div>
             </div>
 

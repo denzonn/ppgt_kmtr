@@ -7,55 +7,43 @@ use App\Models\Periode;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
+/** Jabatan hanya nama (Ketua, Sekretaris, ...) per periode; bidangnya dipilih saat menetapkan pengurus. */
 class JabatanController extends Controller
 {
     public function index(Periode $periode)
     {
-        return view('pages.admin.jabatan', [
-            'periode' => $periode,
-            'bidangs' => $periode->bidangs()->orderBy('id')->get(['id', 'nama']),
-        ]);
+        return view('pages.admin.jabatan', ['periode' => $periode]);
     }
 
-    public function getData(Request $request, Periode $periode)
+    /** Semua jabatan periode ini beserta nama pengurusnya (jumlah jabatan per periode kecil, jadi tanpa paginasi). */
+    public function getData(Periode $periode)
     {
-        $search = trim((string) $request->input('search', ''));
-
-        $paginator = $periode->jabatans()
-            ->with('bidang:id,nama')
-            ->withCount('pengurus')
-            ->when($search !== '', fn ($q) => $q->where('nama', 'like', '%' . $search . '%'))
-            ->when($request->filled('bidang_id'), fn ($q) => $q->where('bidang_id', $request->input('bidang_id')))
-            ->orderBy('bidang_id') // Jabatan yang belum punya bidang muncul paling atas.
+        $data = $periode->jabatans()
+            ->with(['pengurus' => fn ($q) => $q->with('anggota:id,nama')->orderBy('id')])
             ->orderBy('nama')
-            ->paginate(25);
+            ->get()
+            ->map(fn ($j) => [
+                'id' => $j->id,
+                'nama' => $j->nama,
+                'pengurus' => $j->pengurus->map(fn ($p) => $p->anggota?->nama)->filter()->values(),
+            ]);
 
         return response()->json([
-            'data' => $paginator->items(),
-            'total' => $paginator->total(),
-            'from' => $paginator->firstItem(),
-            'to' => $paginator->lastItem(),
-            'current_page' => $paginator->currentPage(),
-            'last_page' => $paginator->lastPage(),
-            'per_page' => $paginator->perPage(),
+            'data' => $data,
+            'total' => $data->count(),
+            'terisi' => $data->filter(fn ($j) => $j['pengurus']->isNotEmpty())->count(),
         ]);
     }
 
     private function validated(Request $request, Periode $periode, ?int $ignoreId = null): array
     {
-        $bidangId = $request->input('bidang_id');
-
         return $request->validate([
-            'bidang_id' => ['required', 'integer', Rule::exists('bidangs', 'id')->where('periode_id', $periode->id)],
             'nama' => ['required', 'string', 'max:255',
-                Rule::unique('jabatans', 'nama')->where('bidang_id', is_scalar($bidangId) ? $bidangId : null)->ignore($ignoreId)],
+                Rule::unique('jabatans', 'nama')->where('periode_id', $periode->id)->ignore($ignoreId)],
         ], [
-            'bidang_id.required' => 'Bidang wajib dipilih.',
-            'bidang_id.integer' => 'Bidang tidak valid.',
-            'bidang_id.exists' => 'Bidang tidak ditemukan pada periode ini.',
             'nama.required' => 'Nama jabatan wajib diisi.',
             'nama.max' => 'Nama jabatan maksimal 255 karakter.',
-            'nama.unique' => 'Jabatan dengan nama tersebut sudah ada di bidang ini.',
+            'nama.unique' => 'Jabatan dengan nama tersebut sudah ada pada periode ini.',
         ]);
     }
 
@@ -74,17 +62,7 @@ class JabatanController extends Controller
     public function update(Request $request, Periode $periode, $id)
     {
         $jabatan = $periode->jabatans()->findOrFail($id);
-        $data = $this->validated($request, $periode, $jabatan->id);
-
-        $pindahBidang = $jabatan->bidang_id !== null && (int) $data['bidang_id'] !== $jabatan->bidang_id;
-        if ($pindahBidang && $jabatan->pengurus()->exists()) {
-            return response()->json([
-                'message' => 'Bidang tidak bisa diubah karena jabatan sudah punya pengurus.',
-                'errors' => ['bidang_id' => ['Bidang tidak bisa diubah karena jabatan sudah punya pengurus.']],
-            ], 422);
-        }
-
-        $jabatan->update($data);
+        $jabatan->update($this->validated($request, $periode, $jabatan->id));
 
         return response()->json(['status' => true, 'message' => 'Jabatan berhasil diperbarui.']);
     }

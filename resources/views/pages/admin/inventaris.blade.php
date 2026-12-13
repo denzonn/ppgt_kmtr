@@ -89,6 +89,7 @@
             </div>
         </div>
 
+        @if (auth()->user()->isAdmin())
         {{-- Laporan periode --}}
         <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -120,9 +121,22 @@
                 </div>
             </div>
         </div>
+        @endif
 
         {{-- Panel Data --}}
         <div id="panelData" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+
+            {{-- Tab daftar: barang rusak dan hilang dipisah --}}
+            <div id="tabStatus" class="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 sm:px-5">
+                @foreach (['baik' => ['baik', 'Baik', 'fa-circle-check'], 'rusak' => ['rusak', 'Rusak', 'fa-circle-xmark'], 'hilang' => ['hilang', 'Hilang', 'fa-box-open'], 'dihapus' => ['dihapus', 'Dihapus', 'fa-trash']] as $nilai => [$kunci, $label, $ikon])
+                    <button type="button" data-status="{{ $nilai }}"
+                        class="tabStatus -mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3 py-3.5 text-sm font-semibold text-slate-500 transition hover:text-slate-700">
+                        <i class="fas {{ $ikon }} text-xs"></i>
+                        {{ $label }}
+                        <span data-hitung="{{ $kunci }}" class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">0</span>
+                    </button>
+                @endforeach
+            </div>
 
             {{-- Toolbar --}}
             <div class="border-b border-slate-100 bg-white p-5">
@@ -154,11 +168,7 @@
                             <option value="PPL">PPL - Penunjang Lainnya</option>
                         </select>
 
-                        <select id="filterStatus"
-                            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-600 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10">
-                            <option value="">Barang Aktif</option>
-                            <option value="dihapus">Barang Dihapus</option>
-                        </select>
+                        <input type="hidden" id="filterStatus" value="baik">
 
                         <button type="button" id="btnReset"
                             class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-primary/30 hover:bg-primary/5 hover:text-primary">
@@ -187,7 +197,7 @@
                                     Kondisi</th>
                                 <th class="px-5 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                                     Harga & Perolehan</th>
-                                <th
+                                <th id="kolomAksi"
                                     class="w-28 px-5 py-4 text-center text-[11px] font-bold uppercase tracking-wider text-slate-500">
                                     Aksi</th>
                             </tr>
@@ -276,6 +286,7 @@
             const inventarisStoreUrl = @json(route('kepengurusan.inventaris.store', $periode));
             const inventarisDataUrl = @json(route('kepengurusan.inventaris.getData', $periode));
             const riwayatUrl = @json(route('kepengurusan.inventaris.riwayat', $periode));
+            const lihatRiwayat = @json(auth()->user()->isAdmin());
             const hanyaLihat = @json($hanyaLihat);
             const csrfToken = @json(csrf_token());
             const noImageUrl = @json(asset('images/no-image.svg'));
@@ -414,6 +425,38 @@
                 return chips || '<span class="text-xs text-slate-400">-</span>';
             }
 
+            function petaKondisi(item) {
+                return Object.fromEntries((item.kondisi || []).map(k => [k.kondisi, Number(k.jumlah || 0)]));
+            }
+
+            // Barang yang semua unitnya sudah rusak/hilang tidak bisa diedit lagi.
+            function bisaDiedit(item) {
+                const peta = petaKondisi(item);
+                return !['rusak', 'hilang'].includes(String($('#filterStatus').val())) && (!(item.kondisi || []).length || (peta['Baik'] || 0) + (peta['Kurang Baik'] || 0) > 0);
+            }
+
+            // Kondisi per tab: di tab Rusak/Hilang angka utamanya kondisi itu, ditambah info unit lain dari barang yang sama.
+            function renderKondisiTab(item) {
+                const tab = String($('#filterStatus').val());
+                const peta = petaKondisi(item);
+                const teks = (k) => `${peta[k]} ${k.toLowerCase()}`;
+                const info = (isi) => `<p class="mt-1.5 w-full text-xs text-slate-500"><i class="fas fa-circle-info mr-1 text-slate-400"></i>${isi}</p>`;
+
+                if (tab === 'rusak' || tab === 'hilang') {
+                    const utama = tab === 'rusak' ? 'Rusak' : 'Hilang';
+                    const lain = ['Baik', 'Kurang Baik', 'Rusak', 'Hilang'].filter(k => k !== utama && peta[k] > 0).map(teks);
+
+                    return renderKondisi([{ kondisi: utama, jumlah: peta[utama] }]) +
+                        (lain.length ? info(`Dari barang yang sama: ${lain.join(', ')}.`) : info(`Semua unit barang ini ${utama.toLowerCase()}.`));
+                }
+
+                const masalah = ['Rusak', 'Hilang'].filter(k => peta[k] > 0).map(teks);
+                const tampil = tab === 'baik' ? (item.kondisi || []).filter(k => ['Baik', 'Kurang Baik'].includes(k.kondisi)) : item.kondisi;
+
+                return renderKondisi(tampil) +
+                    (masalah.length && !item.deleted_at ? info(`${masalah.join(' dan ')} dari barang ini, lihat di tab ${['Rusak', 'Hilang'].filter(k => peta[k] > 0).join('/')}.`) : '');
+            }
+
             // ==========================================
             // LOAD DATA
             // ==========================================
@@ -432,10 +475,30 @@
                 loadData(1);
             });
 
+            $('.tabStatus').on('click', function() {
+                $('#filterStatus').val($(this).data('status')).trigger('change');
+            });
+
+            function tabTerkunci() {
+                return ['rusak', 'hilang'].includes(String($('#filterStatus').val()));
+            }
+
+            function aturTabStatus() {
+                const aktif = String($('#filterStatus').val());
+                $('#kolomAksi').toggleClass('hidden', tabTerkunci());
+
+                $('.tabStatus').each(function() {
+                    const pilih = String($(this).data('status')) === aktif;
+
+                    $(this).toggleClass('border-primary text-primary', pilih).toggleClass('border-transparent text-slate-500', !pilih);
+                    $(this).find('[data-hitung]').toggleClass('bg-primary text-white', pilih).toggleClass('bg-slate-100 text-slate-500', !pilih);
+                });
+            }
+
             $('#btnReset').on('click', function() {
                 $('#search').val('');
                 $('#filterJenis').val('');
-                $('#filterStatus').val('');
+                $('#filterStatus').val('baik');
 
                 loadData(1);
             });
@@ -450,12 +513,13 @@
 
             function loadData(currentPage = 1) {
                 page = currentPage;
+                aturTabStatus();
 
                 if (requestInventaris) {
                     requestInventaris.abort();
                 }
 
-                const adaFilter = Boolean($('#search').val().trim() || $('#filterJenis').val() || $('#filterStatus').val());
+                const adaFilter = Boolean($('#search').val().trim() || $('#filterJenis').val() || $('#filterStatus').val() !== 'baik');
 
                 $('#emptyState').addClass('hidden');
                 $('#panelData').removeClass('hidden');
@@ -533,7 +597,8 @@
                                 const nama = escapeHtml(item.nama);
                                 const kode = escapeHtml(item.kode_inventaris);
                                 const jenis = renderJenis(item.jenis);
-                                const kondisi = (item.deleted_at ? '<span class="inline-flex items-center gap-1.5 rounded-full bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-white"><i class="fas fa-trash text-[9px]"></i> Dihapus</span>' : '') + renderKondisi(item.kondisi);
+                                const kondisi = (item.deleted_at ? '<span class="inline-flex items-center gap-1.5 rounded-full bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-white"><i class="fas fa-trash text-[9px]"></i> Dihapus</span>' : '') + renderKondisiTab(item) +
+                                    (item.keterangan_terakhir ? `<p class="mt-1.5 w-full text-xs italic text-slate-500"><i class="fas fa-comment-dots mr-1 not-italic text-slate-400"></i>${escapeHtml(item.keterangan_terakhir)}</p>` : '');
                                 const aksi = tombolAksi(item);
                                 const harga = formatRupiah(item.harga);
                                 const tanggal = escapeHtml(formatTanggal(item.tanggal_perolehan));
@@ -583,7 +648,7 @@
                                             </div>
                                         </td>
 
-                                        <td class="px-5 py-4">
+                                        <td class="px-5 py-4 ${tabTerkunci() ? 'hidden' : ''}">
                                             <div class="flex items-center justify-center gap-2">
                                                 ${aksi}
                                             </div>
@@ -691,6 +756,7 @@
                 if (!stats) return;
 
                 $('#totalInventaris').text(formatRupiah(stats.total_inventaris));
+                Object.entries(stats.tab || {}).forEach(([kunci, n]) => $(`[data-hitung="${kunci}"]`).text(formatRupiah(n)));
                 $('#totalNilai').text('Rp ' + formatRupiah(stats.total_nilai));
                 $('#totalBaik').text(formatRupiah(stats.kondisi?.Baik || 0));
                 $('#totalRusak').text(
@@ -810,36 +876,58 @@
             // FORM INVENTARIS
             // ==========================================
 
-            // Menampilkan/menyembunyikan input kondisi. Input yang ditutup dikosongkan
-            // agar nilainya tidak ikut tersimpan tanpa terlihat.
-            function toggleKondisi(button, show) {
-                const box = $('#' + button.attr('aria-controls'));
+            // Jumlah kondisi saat form dibuka; rusak dan hilang tidak boleh turun di bawah angka ini.
+            let kondisiAwal = {};
 
-                box.toggleClass('hidden', !show);
-                button.attr('aria-expanded', show);
-                button.find('i').toggleClass('fa-plus', !show).toggleClass('fa-xmark', show);
-
-                if (!show) box.find('input').val('');
+            function kondisiLainBerubah() {
+                return [['#kondisiKurangBaik', 'Kurang Baik'], ['#kondisiRusak', 'Rusak'], ['#kondisiHilang', 'Hilang']]
+                    .some(([el, k]) => (Number($(el).val()) || 0) !== (kondisiAwal[k] || 0));
             }
 
-            $('.btnKondisi').on('click', function() {
-                const button = $(this);
-                const show = button.attr('aria-expanded') !== 'true';
+            // Baik = total dikurangi Kurang Baik, Rusak, dan Hilang. Mengembalikan false bila kondisi lain melebihi total.
+            function hitungBaik() {
+                const total = Number($('#jumlahTotal').val()) || 0;
+                const lain = ['#kondisiKurangBaik', '#kondisiRusak', '#kondisiHilang']
+                    .reduce((n, el) => n + (Number($(el).val()) || 0), 0);
+                const baik = total - lain;
 
-                toggleKondisi(button, show);
+                $('#kondisiBaik').val(total || lain ? Math.max(baik, 0) : '');
+                $('#pesanKondisi').toggleClass('hidden', baik >= 0);
 
-                if (show) $('#' + button.attr('aria-controls')).find('input').trigger('focus');
+                const wajib = kondisiLainBerubah();
+                $('#keterangan').prop('required', wajib);
+                $('#tandaKeterangan').text(wajib ? '(wajib)' : '(opsional)').toggleClass('text-red-600', wajib).toggleClass('text-slate-400', !wajib);
+
+                // Tombol kurang mati di batas minimum (rusak/hilang yang sudah tercatat), tombol tambah mati kalau Baik sudah habis.
+                $('[data-langkah="-1"]').each(function() {
+                    const input = $($(this).data('target'));
+                    $(this).prop('disabled', (Number(input.val()) || 0) <= (Number(input.attr('min')) || 0));
+                });
+                $('[data-langkah="1"]').prop('disabled', baik <= 0);
+
+                return baik >= 0;
+            }
+
+            $('#jumlahTotal').on('input', hitungBaik);
+
+            $('[data-langkah]').on('click', function() {
+                const input = $($(this).data('target'));
+                input.val(Math.max(Number(input.attr('min')) || 0, (Number(input.val()) || 0) + Number($(this).data('langkah'))));
+                hitungBaik();
             });
+
+            // Foto wajib: barang baru harus unggah, barang lama boleh memakai foto yang sudah ada.
+            let fotoAda = false;
 
             function resetFormInventaris() {
                 const form = $('#formInventaris');
 
                 form[0].reset();
                 form.removeData('id');
-
-                $('.btnKondisi').each(function() {
-                    toggleKondisi($(this), false);
-                });
+                kondisiAwal = {};
+                fotoAda = false;
+                $('#kondisiRusak, #kondisiHilang').attr('min', 0).closest('[data-baris]').find('[data-kunci]').addClass('hidden');
+                hitungBaik();
 
                 $('#methodInventaris').val('POST');
                 $('#modalTitle').text('Tambah Inventaris');
@@ -881,6 +969,8 @@
                             String(res.tanggal_perolehan || '').substring(0, 10)
                         );
 
+                        fotoAda = Boolean(res.foto);
+
                         if (res.foto) {
                             $('#previewFoto').attr('src', fotoUrl(res.foto)).removeClass('hidden');
                             $('#placeholderFoto').addClass('hidden');
@@ -889,15 +979,18 @@
                         (res.kondisi || []).forEach(function(item) {
                             $(`#formInventaris [name="kondisi[${item.kondisi}]"]`).val(item.jumlah);
                         });
+                        $('#jumlahTotal').val((res.kondisi || []).reduce((n, item) => n + Number(item.jumlah), 0) || '');
+                        (res.kondisi || []).forEach(item => kondisiAwal[item.kondisi] = Number(item.jumlah));
 
-                        // Kondisi yang sudah berisi langsung ditampilkan saat edit.
-                        $('.btnKondisi').each(function() {
-                            const button = $(this);
+                        // Rusak dan hilang yang sudah tercatat dikunci: tidak bisa dikurangi atau ditutup.
+                        [['#kondisiRusak', 'Rusak'], ['#kondisiHilang', 'Hilang']].forEach(function([el, k]) {
+                            const awal = kondisiAwal[k] || 0;
+                            if (!awal) return;
 
-                            if ($('#' + button.attr('aria-controls')).find('input').val()) {
-                                toggleKondisi(button, true);
-                            }
+                            $(el).attr('min', awal).closest('[data-baris]').find('[data-kunci]').removeClass('hidden')
+                                .html(`<i class="fas fa-lock mr-1"></i>Sudah tercatat ${awal}, tidak bisa dikurangi.`);
                         });
+                        hitungBaik();
 
                         showModal('modalInventaris');
                     },
@@ -957,6 +1050,21 @@
 
                 // Laravel menerima PUT melalui method spoofing.
                 $('#methodInventaris').val(isEdit ? 'PUT' : 'POST');
+
+                if (!fotoAda && !$('#foto')[0].files.length) {
+                    swalError('Foto inventaris wajib diunggah.');
+                    return;
+                }
+
+                if (!hitungBaik()) {
+                    swalError('Jumlah Kurang Baik, Rusak, dan Hilang tidak boleh melebihi jumlah total.');
+                    return;
+                }
+
+                if (kondisiLainBerubah() && !$('#keterangan').val().trim()) {
+                    swalError('Keterangan wajib diisi kalau ada barang kurang baik, rusak, atau hilang.');
+                    return;
+                }
 
                 const formData = new FormData(this);
 
@@ -1057,8 +1165,10 @@
             // ==========================================
 
             function tombolAksi(item) {
+                // Unit rusak dan hilang hanya bisa dilihat, jadi kolom aksinya tidak ditampilkan.
+                if (tabTerkunci()) return '';
                 const id = Number(item.id);
-                const html = `
+                const html = !lihatRiwayat ? '' : `
                     <button type="button" data-id="${id}" data-nama="${escapeHtml(item.nama)}" title="Riwayat Inventaris"
                         class="btnRiwayat flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-primary hover:text-primary">
                         <i class="fas fa-clock-rotate-left text-xs"></i>
@@ -1067,11 +1177,14 @@
 
                 if (hanyaLihat || item.deleted_at) return html;
 
-                return html + `
+
+                const edit = bisaDiedit(item) ? `
                     <button type="button" data-id="${id}" title="Edit Inventaris"
                         class="btnEdit flex h-9 w-9 items-center justify-center rounded-xl border border-amber-100 bg-amber-50 text-amber-600 transition hover:border-amber-200 hover:bg-amber-500 hover:text-white">
                         <i class="fas fa-pen text-xs"></i>
-                    </button>
+                    </button>` : `<span title="Semua unit sudah rusak atau hilang, hanya bisa dilihat" class="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-400"><i class="fas fa-lock text-xs"></i></span>`;
+
+                return html + edit + `
                     <button type="button" data-id="${id}" title="Hapus Inventaris"
                         class="btnHapus flex h-9 w-9 items-center justify-center rounded-xl border border-red-100 bg-red-50 text-red-600 transition hover:border-red-200 hover:bg-red-600 hover:text-white">
                         <i class="fas fa-trash text-xs"></i>
@@ -1095,6 +1208,8 @@
 
                 $('#laporanPerubahan').html(chips || '<span class="text-xs text-slate-400">Belum ada</span>');
             }
+
+            const labelKolomInventaris = { nama: 'Nama', jenis: 'Jenis', harga: 'Harga', tanggal_perolehan: 'Tanggal perolehan', kode_inventaris: 'Kode', foto: 'Foto' };
 
             function teksKondisi(peta) {
                 const isi = Object.entries(peta || {});
@@ -1124,7 +1239,7 @@
                         const aksi = labelAksi[r.aksi] || { teks: r.aksi, ikon: 'fa-circle' };
                         const detail = {
                             ditambah: 'Kondisi awal: ' + teksKondisi(r.kondisi_sesudah),
-                            diubah: teksKondisi(r.kondisi_sebelum) + ' → ' + teksKondisi(r.kondisi_sesudah),
+                            diubah: JSON.stringify(r.kondisi_sebelum) === JSON.stringify(r.kondisi_sesudah) ? '' : 'Kondisi: ' + teksKondisi(r.kondisi_sebelum) + ' → ' + teksKondisi(r.kondisi_sesudah),
                             dihapus: 'Kondisi terakhir: ' + teksKondisi(r.kondisi_sebelum)
                         } [r.aksi] || '';
 
@@ -1137,7 +1252,8 @@
                                     </span>
                                     <span class="text-xs text-slate-400">${escapeHtml(r.tanggal)}</span>
                                 </div>
-                                <p class="mt-2 text-sm text-slate-600">${escapeHtml(detail)}</p>
+                                ${detail ? `<p class="mt-2 text-sm text-slate-600">${escapeHtml(detail)}</p>` : ''}
+                                ${Object.entries(r.perubahan || {}).map(([kolom, v]) => `<p class="mt-1 break-words text-sm text-slate-600">${escapeHtml(labelKolomInventaris[kolom] || kolom)}: ${kolom === 'foto' ? 'foto diganti' : escapeHtml(v.lama ?? '-') + ' → ' + escapeHtml(v.baru ?? '-')}</p>`).join('')}
                                 ${r.keterangan ? `<p class="mt-1 break-words text-sm italic text-slate-500">"${escapeHtml(r.keterangan)}"</p>` : ''}
                                 <p class="mt-2 text-xs text-slate-400">Periode ${escapeHtml(r.periode)} · ${escapeHtml(r.user || 'Pengguna terhapus')}</p>
                             </div>

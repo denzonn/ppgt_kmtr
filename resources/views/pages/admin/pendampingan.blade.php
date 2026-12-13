@@ -82,7 +82,12 @@
                                                     <p class="mt-1 text-xs text-slate-400">Belum ada yang tercatat hadir.</p>
                                                 @endif
                                                 @if ($kegiatan->sambutan)
-                                                    <p class="mt-2 text-xs text-slate-500"><i class="fas fa-microphone mr-1 text-primary" aria-hidden="true"></i>Sambutan: <span class="font-semibold text-slate-700">{{ implode(', ', $kegiatan->sambutan) }}</span></p>
+                                                    <p class="mt-2 flex flex-wrap items-center gap-1.5">
+                                                        <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Sambutan</span>
+                                                        @foreach ($kegiatan->sambutan as $nama)
+                                                            <span class="inline-flex items-center gap-1 rounded-lg border border-primary/30 px-2 py-0.5 text-xs font-medium text-primary"><i class="fas fa-microphone text-[10px]" aria-hidden="true"></i>{{ $nama }}</span>
+                                                        @endforeach
+                                                    </p>
                                                 @endif
                                             </div>
                                             <span class="flex-none rounded-lg bg-primary/10 px-2 py-1 text-xs font-bold text-primary" title="Jumlah yang hadir">{{ count($kegiatan->hadir) }}</span>
@@ -127,34 +132,38 @@
             </section>
 
             <aside class="space-y-4 lg:col-span-4">
-                <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <h3 class="text-sm font-bold text-slate-800">Paling sering hadir</h3>
-                    @if ($peringkat->isEmpty())
-                        <p class="mt-2 text-sm text-slate-400">Belum ada data.</p>
-                    @else
-                        <ol class="mt-3 space-y-2 text-sm">
-                            @foreach ($peringkat->take(5) as $orang)
-                                <li class="flex items-center justify-between gap-3">
-                                    <span class="truncate text-slate-700"><span class="mr-2 inline-block w-4 text-xs text-slate-400">{{ $loop->iteration }}</span>{{ $orang['nama'] }}</span>
-                                    <span class="flex-none text-xs font-semibold text-slate-500">{{ $orang['jumlah'] }}×</span>
-                                </li>
-                            @endforeach
-                        </ol>
-                        @if ($peringkat->count() > 5)
-                            <details class="mt-2 text-sm">
-                                <summary class="cursor-pointer text-xs font-semibold text-primary">Lihat {{ $peringkat->count() - 5 }} lainnya</summary>
-                                <ol start="6" class="mt-2 max-h-64 space-y-2 overflow-y-auto">
-                                    @foreach ($peringkat->slice(5) as $orang)
-                                        <li class="flex items-center justify-between gap-3">
-                                            <span class="truncate text-slate-600"><span class="mr-2 inline-block w-4 text-xs text-slate-400">{{ $loop->iteration + 5 }}</span>{{ $orang['nama'] }}</span>
-                                            <span class="flex-none text-xs text-slate-500">{{ $orang['jumlah'] }}×</span>
-                                        </li>
-                                    @endforeach
-                                </ol>
-                            </details>
+                @foreach (['Paling sering hadir' => $peringkat, 'Paling sering sambutan' => $peringkatSambutan] as $judul => $daftarOrang)
+                    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <h3 class="text-sm font-bold text-slate-800">{{ $judul }}</h3>
+                        @if ($daftarOrang->isEmpty())
+                            <p class="mt-2 text-sm text-slate-400">Belum ada data.</p>
+                        @else
+                            @php
+                                $barisOrang = fn ($orang, $nomor) => '<li class="flex items-center justify-between gap-3"><span class="truncate text-slate-700"><span class="mr-2 inline-block w-5 text-xs text-slate-400">' . $nomor . '</span>' . e($orang['nama']) . '</span><span class="flex-none text-xs font-semibold text-slate-500">' . $orang['jumlah'] . '×</span></li>';
+                            @endphp
+                            <ol class="mt-3 space-y-2 text-sm">
+                                @foreach ($daftarOrang->take(5) as $orang)
+                                    {!! $barisOrang($orang, $loop->iteration) !!}
+                                @endforeach
+                            </ol>
+                            @if ($daftarOrang->count() > 5)
+                                {{-- Tanpa scroll di dalam kartu: daftar memanjang ke bawah supaya angka tetap sejajar. --}}
+                                <details class="group mt-2 text-sm">
+                                    <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 text-xs font-semibold text-primary [&::-webkit-details-marker]:hidden">
+                                        <i class="fas fa-chevron-down text-[10px] transition group-open:rotate-180" aria-hidden="true"></i>
+                                        <span class="group-open:hidden">Lihat {{ $daftarOrang->count() - 5 }} lainnya</span>
+                                        <span class="hidden group-open:inline">Sembunyikan</span>
+                                    </summary>
+                                    <ol class="mt-2 space-y-2">
+                                        @foreach ($daftarOrang->slice(5) as $orang)
+                                            {!! $barisOrang($orang, $loop->iteration + 5) !!}
+                                        @endforeach
+                                    </ol>
+                                </details>
+                            @endif
                         @endif
-                    @endif
-                </section>
+                    </section>
+                @endforeach
 
                 <details class="group rounded-2xl border border-slate-200 bg-white shadow-sm" @if (session('abaikan') || $errors->has('teks') || old('teks')) open @endif>
                     <summary class="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-sm font-bold text-slate-800">
@@ -182,7 +191,7 @@
                         </form>
 
                         <p class="mt-3 text-xs leading-5 text-slate-500">
-                            Tulis <strong>TANGGAL 02 NOVEMBER</strong>, lalu kegiatan diawali <strong>*</strong>, lalu <strong>Hadir :</strong> dengan nama dipisah koma. Tambahkan <strong>Sambutan :</strong> bila ada yang membawakan sambutan.
+                            Tulis <strong>TANGGAL 02 NOVEMBER</strong> atau cukup <strong>26 Oktober 2026</strong>. Kegiatan di bawahnya ikut tanggal itu sampai ada tanggal baru. Lalu kegiatan diawali <strong>*</strong>, lalu <strong>Hadir :</strong> dengan nama dipisah koma. Tambahkan <strong>Sambutan :</strong> bila ada yang membawakan sambutan.
                             Mengirim ulang kegiatan yang sama akan memperbarui daftar hadirnya.
                         </p>
                     </div>

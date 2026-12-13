@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Kepengurusan;
 use App\Support\FileUpload;
 use App\Http\Controllers\Controller;
 use App\Models\DataAnggota;
-use App\Models\Jabatan;
 use App\Models\Periode;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -15,16 +14,13 @@ class PengurusController extends Controller
 {
     public function index(Periode $periode)
     {
-        $bidangs = $periode->bidangs()
-            ->with(['jabatans' => fn ($q) => $q->orderBy('nama')])
-            ->withCount('pengurus')
-            ->orderBy('id')
-            ->get();
+        $bidangs = $periode->bidangs()->withCount('pengurus')->orderBy('id')->get();
 
         return view('pages.admin.pengurus', [
             'periode' => $periode,
             'bidangs' => $bidangs,
-            'bidangInfo' => $bidangs->map->only(['id', 'nama', 'jumlah_anggota', 'pengurus_count'])->values(),
+            'jabatans' => $periode->jabatans()->orderBy('nama')->get(['id', 'nama']),
+            'bidangInfo' => $bidangs->map->only(['id', 'nama', 'foto', 'jumlah_anggota', 'pengurus_count'])->values(),
         ]);
     }
 
@@ -33,10 +29,10 @@ class PengurusController extends Controller
         $search = trim((string) $request->input('search', ''));
 
         $paginator = $periode->pengurus()
-            ->with(['jabatan.bidang:id,nama', 'anggota:id,nama,no_anggota'])
+            ->with(['jabatan:id,nama', 'bidang:id,nama', 'anggota:id,nama,no_anggota'])
             ->when($search !== '', fn ($q) => $q->whereHas('anggota', fn ($a) => $a->where('nama', 'like', '%' . $search . '%')))
-            ->when($request->filled('bidang_id'), fn ($q) => $q->whereHas('jabatan', fn ($j) => $j->where('bidang_id', $request->input('bidang_id'))))
-            ->orderBy(Jabatan::select('bidang_id')->whereColumn('jabatans.id', 'pengurus.jabatan_id'))
+            ->when($request->filled('bidang_id'), fn ($q) => $q->where('bidang_id', $request->input('bidang_id')))
+            ->orderBy('bidang_id')
             ->orderBy('jabatan_id')
             ->orderBy('id')
             ->paginate(25);
@@ -47,8 +43,8 @@ class PengurusController extends Controller
                 'nama' => $p->anggota->nama,
                 'no_anggota' => $p->anggota->no_anggota,
                 'jabatan' => $p->jabatan->nama,
-                'bidang_id' => $p->jabatan->bidang_id,
-                'bidang' => $p->jabatan->bidang?->nama,
+                'bidang_id' => $p->bidang_id,
+                'bidang' => $p->bidang?->nama,
                 'foto' => $p->foto,
             ])->values(),
             'total' => $paginator->total(),
@@ -84,8 +80,8 @@ class PengurusController extends Controller
     private function validated(Request $request, Periode $periode, ?int $ignoreId = null): array
     {
         $data = $request->validate([
-            'jabatan_id' => ['required', 'integer',
-                Rule::exists('jabatans', 'id')->where('periode_id', $periode->id)->whereNotNull('bidang_id')],
+            'bidang_id' => ['required', 'integer', Rule::exists('bidangs', 'id')->where('periode_id', $periode->id)],
+            'jabatan_id' => ['required', 'integer', Rule::exists('jabatans', 'id')->where('periode_id', $periode->id)],
             'data_anggota_id' => ['required', 'integer', 'exists:data_anggota,id',
                 Rule::unique('pengurus', 'data_anggota_id')->where('periode_id', $periode->id)->ignore($ignoreId)],
             'foto' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif', 'max:2048'],
@@ -99,16 +95,19 @@ class PengurusController extends Controller
             'data_anggota_id.unique' => 'Anggota ini sudah menjadi pengurus di periode ini.',
             'jabatan_id.required' => 'Jabatan wajib dipilih.',
             'jabatan_id.integer' => 'Jabatan tidak valid.',
-            'jabatan_id.exists' => 'Jabatan tidak ditemukan atau belum punya bidang.',
+            'jabatan_id.exists' => 'Jabatan tidak ditemukan pada periode ini.',
+            'bidang_id.required' => 'Bidang wajib dipilih.',
+            'bidang_id.integer' => 'Bidang tidak valid.',
+            'bidang_id.exists' => 'Bidang tidak ditemukan pada periode ini.',
         ]);
 
         // ponytail: tanpa lock, dua penyimpanan serentak bisa melewati batas; pakai lockForUpdate kalau pengisinya banyak.
-        $bidang = $periode->jabatans()->findOrFail($data['jabatan_id'])->bidang;
-        $terisi = $bidang->pengurus()->when($ignoreId, fn ($q) => $q->where('pengurus.id', '!=', $ignoreId))->count();
+        $bidang = $periode->bidangs()->findOrFail($data['bidang_id']);
+        $terisi = $bidang->pengurus()->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))->count();
 
         if ($bidang->jumlah_anggota !== null && $terisi >= $bidang->jumlah_anggota) {
             throw ValidationException::withMessages([
-                'jabatan_id' => "{$bidang->nama} sudah penuh ({$bidang->jumlah_anggota} orang).",
+                'bidang_id' => "{$bidang->nama} sudah penuh ({$bidang->jumlah_anggota} orang).",
             ]);
         }
 
@@ -137,6 +136,7 @@ class PengurusController extends Controller
         return response()->json([
             'id' => $p->id,
             'jabatan_id' => $p->jabatan_id,
+            'bidang_id' => $p->bidang_id,
             'data_anggota_id' => $p->data_anggota_id,
             'nama' => $p->anggota->nama,
             'no_anggota' => $p->anggota->no_anggota,

@@ -137,3 +137,12 @@ TEKS;
             ['2026-11-03', 'Ibadah', ['Cici']],
         ]);
 });
+
+test('karakter tak terlihat dari salinan whatsapp tidak mengganggu', function () {
+    foreach (["\u{00A0}", "\u{200E}", "\u{202F}", "\u{2060}"] as $c) {
+        $hasil = RekapPendampingan::baca("{$c}> 26\u{00A0}Oktober 2026 :\n{$c}• Rapat\u{00A0}Natal\n{$c}*Hadir\u{202F}:* Kak\u{00A0}mikel, denson", 2026);
+
+        expect($hasil['abaikan'])->toBe([])
+            ->and($hasil['kegiatan'])->toBe([['tanggal' => '2026-10-26', 'nama' => 'Rapat Natal', 'hadir' => ['Kak mikel', 'denson'], 'sambutan' => []]]);
+    }
+});

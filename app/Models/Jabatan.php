@@ -6,16 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 
 class Jabatan extends Model
 {
-    protected $fillable = ['periode_id', 'bidang_id', 'nama'];
+    /** Jabatan cukup nama (Ketua, Sekretaris, ...); bidangnya ditentukan per pengurus. */
+    protected $fillable = ['periode_id', 'nama'];
 
     public function periode()
     {
         return $this->belongsTo(Periode::class);
-    }
-
-    public function bidang()
-    {
-        return $this->belongsTo(Bidang::class);
     }
 
     public function pengurus()

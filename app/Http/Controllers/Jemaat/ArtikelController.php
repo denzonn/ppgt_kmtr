@@ -68,7 +68,8 @@ class ArtikelController extends Controller
         $data = $this->validasi($request);
         $data['foto'] = FileUpload::simpan($request->file('foto'), 'artikel');
 
-        Artikel::create($data + ['jemaat_id' => $request->user()->jemaat_id, 'status' => 'menunggu']);
+        $artikel = Artikel::create($data + ['jemaat_id' => $request->user()->jemaat_id, 'status' => 'menunggu']);
+        $this->kabariPemeriksa($artikel, 'Artikel baru menunggu persetujuan');
 
         return response()->json(['status' => true, 'message' => 'Artikel berhasil dikirim dan menunggu persetujuan.']);
     }
@@ -92,8 +93,20 @@ class ArtikelController extends Controller
         }
 
         $this->hapusGambar(array_diff($gambarLama, KontenArtikel::gambar($artikel->isi)));
+        $this->kabariPemeriksa($artikel, 'Artikel diubah, perlu diperiksa lagi');
 
         return response()->json(['status' => true, 'message' => 'Artikel berhasil disimpan dan menunggu persetujuan.']);
+    }
+
+    private function kabariPemeriksa(Artikel $artikel, string $judul): void
+    {
+        \App\Support\Notifikasi::kirim(
+            \App\Support\Notifikasi::pemeriksaArtikel(),
+            $judul,
+            '"'.$artikel->judul.'" dari '.($artikel->jemaat?->nama ?? 'jemaat').'.',
+            route('persetujuan_artikel.index'),
+            'fa-newspaper'
+        );
     }
 
     public function destroy(Request $request, $id)

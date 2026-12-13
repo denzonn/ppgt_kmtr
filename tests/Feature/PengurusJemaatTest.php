@@ -29,7 +29,7 @@ function akunKlasis(int $mulai, int $selesai): User
 {
     $periode = Periode::firstOrCreate(['tahun_mulai' => $mulai, 'tahun_selesai' => $selesai]);
 
-    return User::factory()->create(['role_id' => Role::firstWhere('nama', 'Pengurus Klasis')->id, 'periode_id' => $periode->id]);
+    return User::factory()->untukPeriode($periode)->create(['role_id' => Role::firstWhere('nama', 'Pengurus Klasis')->id]);
 }
 
 function klasisBerjalan(): User

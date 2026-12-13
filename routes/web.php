@@ -4,6 +4,7 @@ use App\Http\Controllers\AbsenController;
 use App\Http\Controllers\Admin\AbsenController as AdminAbsenController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\JemaatController as AdminJemaatController;
 use App\Http\Controllers\Admin\LinktreeController as AdminLinktreeController;
 use App\Http\Controllers\Admin\PeminjamanController as AdminPeminjamanController;
 use App\Http\Controllers\Admin\PenggunaController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\ArtikelController;
 use App\Http\Controllers\BerandaController;
 use App\Http\Controllers\BilikSuaraController;
 use App\Http\Controllers\GenerateQRLinkController;
+use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\Jemaat\ArtikelController as JemaatArtikelController;
 use App\Http\Controllers\Jemaat\BidangController as JemaatBidangController;
 use App\Http\Controllers\Jemaat\KelompokController as JemaatKelompokController;
@@ -136,6 +138,20 @@ Route::middleware(['auth'])->group(
             }
         );
 
+        Route::prefix('notifikasi')->name('notifikasi.')->controller(NotifikasiController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/baca-semua', 'bacaSemua')->name('bacaSemua');
+            Route::get('/{id}', 'buka')->name('buka');
+        });
+
+        Route::prefix('master-jemaat')->name('master_jemaat.')->middleware('admin')->controller(AdminJemaatController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/data', 'getData')->name('getData');
+            Route::post('/', 'store')->name('store');
+            Route::put('/{jemaat}', 'update')->name('update');
+            Route::delete('/{jemaat}', 'destroy')->name('destroy');
+        });
+
         Route::prefix('pengguna')->name('pengguna.')->middleware('admin')->group(
             function () {
                 Route::get('/', [PenggunaController::class, 'index'])->name('index');
@@ -175,6 +191,8 @@ Route::middleware(['auth'])->group(
                 Route::get('/', [AdminPeminjamanController::class, 'index'])->name('peminjaman-admin');
                 Route::get('/data', [AdminPeminjamanController::class, 'getData'])->name('peminjaman-admin.getData');
                 Route::post('/pengembalian', [AdminPeminjamanController::class, 'pengembalian'])->name('peminjaman-admin.pengembalian');
+                Route::post('/{peminjaman}/setujui', [AdminPeminjamanController::class, 'setujui'])->whereNumber('peminjaman')->name('peminjaman-admin.setujui');
+                Route::post('/{peminjaman}/tolak', [AdminPeminjamanController::class, 'tolak'])->whereNumber('peminjaman')->name('peminjaman-admin.tolak');
             }
         );
 
@@ -258,6 +276,7 @@ Route::middleware(['auth'])->group(
         Route::prefix('data-linktree')->name('linktree.')->middleware('menu:linktree')->group(function () {
             Route::get('/', [AdminLinktreeController::class, 'index'])->name('index');
             Route::get('/data', [AdminLinktreeController::class, 'getData'])->name('getData');
+            Route::get('/riwayat', [AdminLinktreeController::class, 'riwayat'])->name('riwayat');
             Route::post('/', [AdminLinktreeController::class, 'store'])->name('store');
             Route::put('/urutan', [AdminLinktreeController::class, 'urutan'])->name('urutan');
             Route::put('/{linktree}', [AdminLinktreeController::class, 'update'])->name('update');

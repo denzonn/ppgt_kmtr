@@ -25,24 +25,22 @@
             </button>
         </div>
 
-        <div class="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
-            <div class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row">
+        <div class="flex flex-col gap-3 sm:flex-row">
                 <div class="relative flex-1">
                     <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400"></i>
                     <input type="text" id="searchPengurus" placeholder="Cari nama anggota..."
-                        class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10">
+                        class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10">
                 </div>
-                <select id="filterBidangPengurus" class="rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3.5 pr-9 text-sm text-slate-600 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10 sm:w-80">
+                <select id="filterBidangPengurus" class="rounded-xl border border-slate-200 bg-white py-2.5 pl-3.5 pr-9 text-sm text-slate-600 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10 sm:w-80">
                     <option value="">Semua Bidang</option>
                     @foreach ($bidangs as $b)
                         <option value="{{ $b->id }}">{{ $b->nama }}</option>
                     @endforeach
                 </select>
-            </div>
+        </div>
 
-            <div id="daftarPengurus" class="divide-y divide-slate-100">
-                <div class="py-12 text-center text-sm text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat data pengurus...</div>
-            </div>
+        <div id="daftarPengurus" class="space-y-5">
+            <div class="py-12 text-center text-sm text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat data pengurus...</div>
         </div>
 
         <div id="paginationPengurus" class="flex flex-wrap justify-end gap-2 empty:hidden"></div>
@@ -84,22 +82,30 @@
                 </div>
 
                 <div>
+                    <label for="pengurus_bidang" class="mb-2 block text-sm font-semibold text-slate-700">Bidang</label>
+                    <select id="pengurus_bidang" required
+                        class="w-full rounded-xl border border-slate-200 px-4 py-3
+                    text-sm focus:border-primary focus:ring-primary">
+                        <option value="">Pilih bidang</option>
+                        @foreach ($bidangs as $b)
+                            <option value="{{ $b->id }}">{{ $b->nama }} ({{ $b->pengurus_count }}{{ $b->jumlah_anggota ? ' dari ' . $b->jumlah_anggota : '' }} orang)</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
                     <label for="pengurus_jabatan" class="mb-2 block text-sm font-semibold text-slate-700">Jabatan</label>
                     <select id="pengurus_jabatan" required
                         class="w-full rounded-xl border border-slate-200 px-4 py-3
                     text-sm focus:border-primary focus:ring-primary">
                         <option value="">Pilih jabatan</option>
-                        @foreach ($bidangs as $b)
-                            @if ($b->jabatans->isNotEmpty())
-                                <optgroup data-bidang="{{ $b->id }}" label="{{ $b->nama }} ({{ $b->pengurus_count }}{{ $b->jumlah_anggota ? ' dari ' . $b->jumlah_anggota : '' }} orang)">
-                                    @foreach ($b->jabatans as $j)
-                                        <option value="{{ $j->id }}">{{ $j->nama }}</option>
-                                    @endforeach
-                                </optgroup>
-                            @endif
+                        @foreach ($jabatans as $j)
+                            <option value="{{ $j->id }}">{{ $j->nama }}</option>
                         @endforeach
                     </select>
-                    <p id="pengurus_jabatan_info" class="mt-2 text-xs text-slate-500"></p>
+                    @if ($jabatans->isEmpty())
+                        <p class="mt-2 text-xs text-slate-500">Belum ada jabatan. Tambahkan dulu di menu Jabatan.</p>
+                    @endif
                 </div>
 
                 <div>
@@ -197,25 +203,6 @@
             closeModal('modalPengurus');
         }
 
-        function aturJabatanPengurus(bidangId = '') {
-            const grup = $('#pengurus_jabatan optgroup');
-
-            grup.each(function() {
-                const cocok = !bidangId || String($(this).data('bidang')) === String(bidangId);
-                $(this).prop('disabled', !cocok).prop('hidden', !cocok);
-            });
-
-            const pilihan = $('#pengurus_jabatan optgroup:not([disabled]) option');
-
-            if (bidangId && pilihan.length === 1) {
-                $('#pengurus_jabatan').val(pilihan.val());
-            }
-
-            $('#pengurus_jabatan_info').text(pilihan.length ?
-                (bidangId ? 'Menampilkan jabatan di bidang ini.' : 'Jabatan dikelompokkan per bidang.') :
-                'Belum ada jabatan di sini. Tambahkan dulu di menu Jabatan.');
-        }
-
         let hapusFotoPengurus = false;
 
         function tampilkanFotoPengurus(url) {
@@ -250,7 +237,7 @@
             $('#pengurus_id').val('');
             hapusFotoPengurus = false;
             tampilkanFotoPengurus(null);
-            aturJabatanPengurus(bidangId);
+            $('#pengurus_bidang').val(bidangId);
             pilihAnggotaPengurus('', '');
             $('#modalPengurusTitle').text('Tambah Pengurus');
             bukaModalPengurus();
@@ -262,9 +249,9 @@
                 $('#pengurus_id').val(item.id);
                 hapusFotoPengurus = false;
                 tampilkanFotoPengurus(item.foto);
-                aturJabatanPengurus();
                 pilihAnggotaPengurus(item.data_anggota_id, `${item.nama} (${item.no_anggota ?? '-'})`);
                 $('#pengurus_jabatan').val(item.jabatan_id);
+                $('#pengurus_bidang').val(item.bidang_id ?? '');
                 $('#modalPengurusTitle').text('Edit Pengurus');
                 bukaModalPengurus();
             }).fail(function() {
@@ -287,6 +274,7 @@
             isian.append('_token', '{{ csrf_token() }}');
             isian.append('_method', id ? 'PUT' : 'POST');
             isian.append('data_anggota_id', $('#pengurus_anggota_id').val());
+            isian.append('bidang_id', $('#pengurus_bidang').val());
             isian.append('jabatan_id', $('#pengurus_jabatan').val());
 
             if (foto) isian.append('foto', foto);
@@ -351,60 +339,62 @@
                 }
 
                 const kartu = function(item) {
-                    const inisial = String(item.nama).trim().split(/\s+/).slice(0, 2).map(k => k[0]).join('').toUpperCase();
+                    const nama = escapePengurus(item.nama);
+                    const foto = item.foto ?
+                        `<img src="${escapePengurus(item.foto)}" alt="Foto ${nama}" class="h-24 w-24 rounded-full object-cover ring-4 ring-slate-100" loading="lazy">` :
+                        `<span class="flex h-24 w-24 items-end justify-center overflow-hidden rounded-full bg-slate-100 ring-4 ring-slate-50"><i class="fas fa-user -mb-2 text-6xl text-slate-300"></i></span>`;
 
                     return `
-                    <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 transition hover:border-primary/40 hover:shadow-sm">
-                        ${item.foto ?
-                            `<img src="${escapePengurus(item.foto)}" alt="Foto ${escapePengurus(item.nama)}" class="h-11 w-11 shrink-0 rounded-full object-cover" loading="lazy">` :
-                            `<span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">${escapePengurus(inisial)}</span>`}
-                        <div class="min-w-0 flex-1">
-                            <div class="break-words text-sm font-semibold text-slate-800">${escapePengurus(item.nama)}</div>
-                            <div class="text-xs text-primary">${escapePengurus(item.jabatan)}</div>
-                            <div class="text-[11px] text-slate-400">${escapePengurus(item.no_anggota ?? 'Tanpa no. anggota')}</div>
+                    <article class="group relative flex flex-col items-center rounded-2xl border border-slate-200 bg-white px-4 pb-5 pt-6 text-center transition hover:border-primary/40 hover:shadow-md">
+                        <div class="absolute right-2 top-2 flex gap-1 transition sm:opacity-0 sm:group-hover:opacity-100">
+                            <button onclick="editPengurus(${item.id})" title="Edit" class="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-400 hover:bg-primary/10 hover:text-primary"><i class="fas fa-pen text-xs"></i></button>
+                            <button onclick="hapusPengurus(${item.id})" title="Hapus" class="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-400 hover:bg-red-50 hover:text-red-600"><i class="fas fa-trash text-xs"></i></button>
                         </div>
-                        <button onclick="editPengurus(${item.id})" title="Edit" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-amber-50 hover:text-amber-600"><i class="fas fa-pen text-xs"></i></button>
-                        <button onclick="hapusPengurus(${item.id})" title="Hapus" class="-ml-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600"><i class="fas fa-trash text-xs"></i></button>
-                    </div>`;
+                        ${foto}
+                        <h4 class="mt-4 break-words text-sm font-bold text-slate-800">${nama}</h4>
+                        <span class="mt-2 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-600">${escapePengurus(item.jabatan)}</span>
+                    </article>`;
                 };
 
                 $('#daftarPengurus').html(bagian.map(function(b) {
                     const anggota = grup[b.id] || [];
                     const terisi = Number(b.pengurus_count);
                     const kuota = b.jumlah_anggota === null ? null : Number(b.jumlah_anggota);
-                    const persen = kuota ? Math.min(100, Math.round(terisi / kuota * 100)) : 0;
                     const sisa = kuota === null ? null : Math.max(0, kuota - terisi);
+                    const nomor = String(bidangInfo.indexOf(b) + 1).padStart(2, '0');
+                    const bolehTambah = !mencari && sisa !== 0;
 
-                    let ringkasan = `<span class="whitespace-nowrap text-xs text-slate-500">${terisi} orang</span>`;
+                    const sampul = b.foto ?
+                        `<img src="${escapePengurus(b.foto)}" alt="" class="h-11 w-11 shrink-0 rounded-xl object-cover">` :
+                        `<span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-bold text-white">${nomor}</span>`;
 
-                    if (sisa === 0) {
-                        ringkasan = `<span class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"><i class="fas fa-check text-[10px]"></i>Lengkap, ${terisi} orang</span>`;
-                    } else if (kuota !== null) {
-                        ringkasan = `
-                        <div class="flex items-center gap-2.5">
-                            <div class="hidden h-1.5 w-28 overflow-hidden rounded-full bg-slate-100 sm:block"><div class="h-full rounded-full bg-primary" style="width: ${persen}%"></div></div>
-                            <span class="whitespace-nowrap text-xs font-medium text-slate-500">${terisi} dari ${kuota} orang</span>
-                        </div>`;
-                    }
-
-                    const tambah = !mencari && sisa !== 0 ? `
-                        <button onclick="tambahPengurus(${b.id})" title="Tambah pengurus di bidang ini"
-                            class="flex min-h-[70px] items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 text-sm font-medium text-slate-500 transition hover:border-primary hover:bg-primary/5 hover:text-primary">
-                            <i class="fas fa-plus text-xs"></i>
-                            ${sisa === null ? 'Tambah Pengurus' : `Tambah, sisa ${sisa} orang`}
+                    const tambah = bolehTambah ? `
+                        <button onclick="tambahPengurus(${b.id})"
+                            class="flex min-h-[12rem] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 text-sm font-medium text-slate-400 transition hover:border-primary hover:bg-primary/5 hover:text-primary">
+                            <span class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100"><i class="fas fa-plus"></i></span>
+                            ${sisa === null ? 'Tambah pengurus' : `Tambah, sisa ${sisa}`}
                         </button>` : '';
 
+                    const isi = anggota.length || tambah ?
+                        `<div class="grid grid-cols-2 gap-4 p-5 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">${anggota.map(kartu).join('')}${tambah}</div>` :
+                        '<p class="p-5 text-sm text-slate-400">Belum ada pengurus.</p>';
+
                     return `
-                    <section class="p-5">
-                        <div class="mb-3 flex items-center justify-between gap-3">
-                            <h3 class="font-bold leading-snug text-slate-800">${escapePengurus(b.nama)}</h3>
-                            ${ringkasan}
-                        </div>
-                        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">${anggota.map(kartu).join('')}${tambah}</div>
+                    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                        <header class="flex items-center gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4">
+                            ${sampul}
+                            <div class="min-w-0 flex-1">
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Bidang ${nomor}</p>
+                                <h3 class="truncate font-bold text-slate-800">${escapePengurus(b.nama)}</h3>
+                            </div>
+                            <span class="whitespace-nowrap rounded-full px-3 py-1 font-mono text-xs ${sisa === 0 ? 'bg-primary/10 text-primary' : 'border border-slate-200 bg-white text-slate-500'}">${terisi}${kuota === null ? '' : ' / ' + kuota} orang</span>
+                            ${bolehTambah ? `<button onclick="tambahPengurus(${b.id})" title="Tambah pengurus di bidang ini" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-primary hover:text-primary"><i class="fas fa-user-plus text-xs"></i></button>` : ''}
+                        </header>
+                        ${isi}
                     </section>`;
                 }).join(''));
 
-renderPaginationPengurus(res);
+                renderPaginationPengurus(res);
             }).fail(function() {
                 $('#daftarPengurus').html('<div class="py-10 text-center text-sm text-red-600">Gagal memuat data pengurus.</div>');
             });

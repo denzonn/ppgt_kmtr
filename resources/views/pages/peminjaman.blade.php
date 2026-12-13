@@ -97,6 +97,27 @@
                             </p>
                         </div>
 
+                        {{-- Asal peminjam: pilih jemaat dari daftar atau ketik sendiri --}}
+                        <div>
+                            <label for="asal_peminjam" class="mb-2 block text-sm font-semibold text-slate-800">
+                                Dari mana
+                                <span class="text-red-500">*</span>
+                            </label>
+
+                            <input type="text" name="asal_peminjam" id="asal_peminjam" maxlength="255" list="daftarAsal"
+                                placeholder="Contoh: Jemaat Sudiang, Kelompok Hermon, atau instansi"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/30">
+                            <datalist id="daftarAsal">
+                                @foreach ($jemaats as $namaJemaat)
+                                    <option value="Jemaat {{ $namaJemaat }}"></option>
+                                @endforeach
+                            </datalist>
+
+                            <p id="errorAsal" class="mt-2 hidden text-xs font-medium text-red-500">
+                                Asal peminjam wajib diisi.
+                            </p>
+                        </div>
+
                         {{-- Inventaris --}}
                         <div>
                             <label for="inventaris_select" class="mb-2 block text-sm font-semibold text-slate-800">
@@ -118,6 +139,7 @@
                                             <option value="{{ $item->id }}"
                                                 data-nama="{{ $item->nama }}"
                                                 data-kode="{{ $item->kode_inventaris }}"
+                                                data-foto="{{ $item->foto ?: asset('images/no-image.svg') }}"
                                                 data-tersedia="{{ $sisa === null ? '' : $sisa }}"
                                                 @if ($sisa === 0) disabled @endif>
                                                 {{ $item->nama }}
@@ -281,9 +303,38 @@
         // SELECT2
         // ==========================================
 
+        // Hasil pencarian menampilkan foto, kode, dan sisa barang supaya tidak salah pilih.
+        const fotoKosong = @json(asset('images/no-image.svg'));
+
+        function tampilanInventaris(opsi) {
+            if (!opsi.id) return opsi.text;
+
+            const el = $(opsi.element);
+            const sisa = el.data('tersedia');
+
+            return $(`
+                <div class="flex items-center gap-3 py-0.5">
+                    <img src="${escapeHtml(el.data('foto') || fotoKosong)}" alt="" loading="lazy"
+                        onerror="this.onerror=null;this.src='${fotoKosong}'"
+                        class="h-12 w-12 shrink-0 rounded-lg border border-slate-200 object-cover">
+                    <div class="min-w-0">
+                        <p class="truncate text-sm font-semibold">${escapeHtml(el.data('nama'))}</p>
+                        <p class="text-xs opacity-70">${escapeHtml(el.data('kode'))}${sisa === '' ? '' : ' · tersedia ' + escapeHtml(sisa)}</p>
+                    </div>
+                </div>`);
+        }
+
         $('#inventaris_select').select2({
             placeholder: 'Cari inventaris...',
-            width: '100%'
+            width: '100%',
+            templateResult: tampilanInventaris,
+            // Pencarian tetap mencocokkan nama dan kode.
+            matcher: function(params, data) {
+                const kata = $.trim(params.term || '').toLowerCase();
+                if (!kata || !data.id) return data;
+                const el = $(data.element);
+                return (String(el.data('nama')) + ' ' + String(el.data('kode'))).toLowerCase().includes(kata) ? data : null;
+            }
         });
 
         // ==========================================
@@ -359,6 +410,7 @@
 
                 const nama = option.data('nama') || '-';
                 const kode = option.data('kode') || '';
+                const foto = option.data('foto') || fotoKosong;
                 const sisa = option.data('tersedia');
                 const maks = (sisa === '' || sisa === undefined || sisa === null) ? '' : Number(sisa);
 
@@ -373,6 +425,10 @@
                         <input type="hidden" name="inventaris[${index}][id]" value="${escapeHtml(id)}">
 
                         <div class="flex items-start justify-between gap-3">
+
+                            <img src="${escapeHtml(foto)}" alt="Foto ${escapeHtml(nama)}"
+                                onerror="this.onerror=null;this.src='${fotoKosong}'"
+                                class="h-14 w-14 shrink-0 rounded-lg border border-slate-200 object-cover">
 
                             <div class="min-w-0 flex-1">
                                 <p class="break-words text-sm font-semibold text-slate-800">
@@ -515,6 +571,12 @@
                 $('#nama_peminjam').removeClass('border-red-400 focus:border-red-400 focus:ring-red-200');
             }
 
+            // Asal peminjam
+            const asalKosong = !$('#asal_peminjam').val().trim();
+            $('#errorAsal').toggleClass('hidden', !asalKosong);
+            $('#asal_peminjam').toggleClass('border-red-400 focus:border-red-400 focus:ring-red-200', asalKosong);
+            if (asalKosong) valid = false;
+
             // Minimal satu inventaris
             if ($('#listInventaris > [id^="inventaris_"]').length === 0) {
                 tampilkanPesan('Silakan pilih minimal satu inventaris.');
@@ -584,7 +646,7 @@
                     Swal.fire({
                         icon: 'success',
                         title: 'Berhasil',
-                        text: 'Pengajuan peminjaman berhasil dikirim.'
+                        text: 'Pengajuan terkirim. Tunggu validasi pengurus sebelum mengambil barang.'
                     });
 
                     // Reset form

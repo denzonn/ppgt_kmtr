@@ -128,3 +128,13 @@ test('kegiatan bisa diubah dan dihapus', function () {
     $this->actingAs($this->pengurus)->delete("{$this->url}/{$kegiatan->id}")->assertSessionHas('success');
     expect(PendampinganKegiatan::count())->toBe(0);
 });
+
+test('rekap sambutan dihitung terpisah dan semua nama peringkat tampil', function () {
+    PendampinganKegiatan::create(['tanggal' => '2026-11-01', 'nama' => 'A', 'hadir' => ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7'], 'sambutan' => ['Nia'], 'sumber' => 'manual']);
+    PendampinganKegiatan::create(['tanggal' => '2026-11-02', 'nama' => 'B', 'hadir' => ['Rocky'], 'sambutan' => ['nia', 'Rocky'], 'sumber' => 'manual']);
+    PendampinganKegiatan::create(['tanggal' => '2026-11-03', 'nama' => 'C', 'hadir' => ['Cici'], 'sumber' => 'manual']);
+
+    $respons = $this->actingAs($this->pengurus)->get($this->url)->assertOk()
+        ->assertSee('Paling sering sambutan')->assertSee('Lihat 4 lainnya')->assertSee('A7');
+    expect($respons->viewData('peringkatSambutan')->all())->toBe([['nama' => 'nia', 'jumlah' => 2], ['nama' => 'Rocky', 'jumlah' => 1]]);
+});

@@ -8,10 +8,17 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Pengecekan "sudah ada" karena sebagian database sudah memiliki kolom dan tabel ini sebelum migrasinya tercatat.
         // Barang yang dihapus tetap tersimpan supaya riwayatnya bisa dilihat.
-        Schema::table('inventaris', function (Blueprint $table) {
-            $table->softDeletes();
-        });
+        if (! Schema::hasColumn('inventaris', 'deleted_at')) {
+            Schema::table('inventaris', function (Blueprint $table) {
+                $table->softDeletes();
+            });
+        }
+
+        if (Schema::hasTable('inventaris_riwayat')) {
+            return;
+        }
 
         Schema::create('inventaris_riwayat', function (Blueprint $table) {
             $table->id();

@@ -51,7 +51,8 @@ class RekapPendampingan
         $lanjut = null;     // 'hadir' atau 'sambutan' bila daftar nama berlanjut ke baris berikutnya
 
         foreach (preg_split('/\r\n|\r|\n/', $teks) as $baris) {
-            $bersih = trim(preg_replace('/[\x{200B}-\x{200D}\x{FEFF}]/u', '', $baris));
+            // Salinan WhatsApp sering membawa karakter tak terlihat (LRM, zero-width) dan spasi khusus (NBSP).
+            $bersih = trim(preg_replace(['/\p{Cf}/u', '/\p{Zs}/u'], ['', ' '], $baris));
 
             if ($bersih === '') {
                 $lanjut = null;

@@ -79,6 +79,15 @@ class PersetujuanArtikelController extends Controller
 
         $artikel->update($hasil + ['diperiksa_oleh' => $request->user()->name, 'diperiksa_pada' => now()]);
 
+        $disetujui = $hasil['status'] === 'disetujui';
+        \App\Support\Notifikasi::kirim(
+            \App\Support\Notifikasi::akunJemaat($artikel->jemaat_id, 'artikel'),
+            $disetujui ? 'Artikel disetujui' : 'Artikel ditolak',
+            '"'.$artikel->judul.'" '.($disetujui ? 'sudah tayang di website.' : 'ditolak: '.$hasil['alasan_tolak']),
+            route('jemaat.artikel.index'),
+            $disetujui ? 'fa-circle-check' : 'fa-circle-xmark'
+        );
+
         return response()->json(['status' => true, 'message' => $pesan]);
     }
 }

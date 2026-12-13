@@ -40,11 +40,11 @@ test('jumlah anggota bidang wajib angka minimal 1', function () {
 test('jumlah anggota tidak bisa lebih kecil dari pengurus yang sudah ada', function () {
     $p = Periode::create(['tahun_mulai' => 2020, 'tahun_selesai' => 2022]);
     $b = $p->bidangs()->create(['nama' => 'Umum', 'jumlah_anggota' => 4]);
-    $j = $p->jabatans()->create(['nama' => 'Anggota', 'bidang_id' => $b->id]);
+    $j = $p->jabatans()->create(['nama' => 'Anggota']);
     $jemaat = Jemaat::create(['nama' => 'Jemaat Satu']);
     foreach (['Budi', 'Ani'] as $nama) {
         $a = DataAnggota::create(['jemaat_id' => $jemaat->id, 'nama' => $nama]);
-        Pengurus::create(['periode_id' => $p->id, 'jabatan_id' => $j->id, 'data_anggota_id' => $a->id]);
+        Pengurus::create(['periode_id' => $p->id, 'jabatan_id' => $j->id, 'bidang_id' => $b->id, 'data_anggota_id' => $a->id]);
     }
     $admin = User::factory()->admin()->create();
 
@@ -61,66 +61,85 @@ test('periode yang punya bidang tidak bisa dihapus', function () {
     $this->actingAs(User::factory()->admin()->create())->deleteJson("/periode/{$p->id}")->assertUnprocessable();
 });
 
-test('jabatan wajib punya bidang dari periode yang sama', function () {
+test('jabatan cukup nama, unik dalam satu periode tapi boleh sama antarperiode', function () {
     $a = Periode::create(['tahun_mulai' => 2020, 'tahun_selesai' => 2022]);
     $b = Periode::create(['tahun_mulai' => 2023, 'tahun_selesai' => 2025]);
-    $bidangA = $a->bidangs()->create(['nama' => 'Umum']);
-    $bidangB = $b->bidangs()->create(['nama' => 'Umum']);
     $admin = User::factory()->admin()->create();
-    $url = "/kepengurusan/{$a->id}/jabatan";
 
-    $this->actingAs($admin)->postJson($url, ['nama' => 'Ketua'])
-        ->assertUnprocessable()->assertJsonValidationErrors('bidang_id');
-    $this->actingAs($admin)->postJson($url, ['nama' => 'Ketua', 'bidang_id' => $bidangB->id])
-        ->assertUnprocessable()->assertJsonValidationErrors('bidang_id');
-    $this->actingAs($admin)->postJson($url, ['nama' => 'Ketua', 'bidang_id' => $bidangA->id])->assertOk();
-    $this->actingAs($admin)->getJson("{$url}/data")->assertJsonPath('data.0.bidang.nama', 'Umum');
-});
-
-test('nama jabatan boleh sama antarbidang tapi unik dalam satu bidang', function () {
-    $p = Periode::create(['tahun_mulai' => 2020, 'tahun_selesai' => 2022]);
-    $umum = $p->bidangs()->create(['nama' => 'Umum']);
-    $sosial = $p->bidangs()->create(['nama' => 'Sosial']);
-    $admin = User::factory()->admin()->create();
-    $url = "/kepengurusan/{$p->id}/jabatan";
-
-    $this->actingAs($admin)->postJson($url, ['nama' => 'Anggota', 'bidang_id' => $umum->id])->assertOk();
-    $this->actingAs($admin)->postJson($url, ['nama' => 'Anggota', 'bidang_id' => $sosial->id])->assertOk();
-    $this->actingAs($admin)->postJson($url, ['nama' => 'Anggota', 'bidang_id' => $umum->id])
+    $this->actingAs($admin)->postJson("/kepengurusan/{$a->id}/jabatan", ['nama' => 'Ketua'])->assertOk();
+    $this->actingAs($admin)->postJson("/kepengurusan/{$a->id}/jabatan", ['nama' => 'Ketua'])
         ->assertUnprocessable()->assertJsonValidationErrors('nama');
+    $this->actingAs($admin)->postJson("/kepengurusan/{$b->id}/jabatan", ['nama' => 'Ketua'])->assertOk();
+    $this->actingAs($admin)->postJson("/kepengurusan/{$a->id}/jabatan", ['nama' => ''])
+        ->assertUnprocessable()->assertJsonValidationErrors('nama');
+
+    $this->actingAs($admin)->getJson("/kepengurusan/{$a->id}/jabatan/data")
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.nama', 'Ketua')->assertJsonPath('data.0.pengurus', [])->assertJsonPath('terisi', 0)
+        ->assertJsonMissingPath('data.0.bidang_id');
 });
 
-test('bidang jabatan tidak bisa dipindah saat sudah punya pengurus, tapi nama bisa diubah', function () {
-    $p = Periode::create(['tahun_mulai' => 2020, 'tahun_selesai' => 2022]);
-    $umum = $p->bidangs()->create(['nama' => 'Umum']);
-    $sosial = $p->bidangs()->create(['nama' => 'Sosial']);
-    $j = $p->jabatans()->create(['nama' => 'Ketua', 'bidang_id' => $umum->id]);
-    $a = DataAnggota::create(['jemaat_id' => Jemaat::create(['nama' => 'Jemaat Satu'])->id, 'nama' => 'Budi']);
-    Pengurus::create(['periode_id' => $p->id, 'jabatan_id' => $j->id, 'data_anggota_id' => $a->id]);
-    $admin = User::factory()->admin()->create();
-    $url = "/kepengurusan/{$p->id}/jabatan/{$j->id}";
-
-    $this->actingAs($admin)->putJson($url, ['nama' => 'Ketua', 'bidang_id' => $sosial->id])
-        ->assertUnprocessable()->assertJsonValidationErrors('bidang_id');
-    // Form mengirim id sebagai string.
-    $this->actingAs($admin)->putJson($url, ['nama' => 'Ketua Umum', 'bidang_id' => (string) $umum->id])->assertOk();
-});
-
-test('jabatan lama tanpa bidang bisa diberi bidang', function () {
+test('nama jabatan yang sudah dipakai pengurus tetap bisa diubah', function () {
     $p = Periode::create(['tahun_mulai' => 2020, 'tahun_selesai' => 2022]);
     $umum = $p->bidangs()->create(['nama' => 'Umum']);
     $j = $p->jabatans()->create(['nama' => 'Ketua']);
+    $a = DataAnggota::create(['jemaat_id' => Jemaat::create(['nama' => 'Jemaat Satu'])->id, 'nama' => 'Budi']);
+    Pengurus::create(['periode_id' => $p->id, 'jabatan_id' => $j->id, 'bidang_id' => $umum->id, 'data_anggota_id' => $a->id]);
 
     $this->actingAs(User::factory()->admin()->create())
-        ->putJson("/kepengurusan/{$p->id}/jabatan/{$j->id}", ['nama' => 'Ketua', 'bidang_id' => $umum->id])->assertOk();
-    expect($j->fresh()->bidang_id)->toBe($umum->id);
+        ->putJson("/kepengurusan/{$p->id}/jabatan/{$j->id}", ['nama' => 'Ketua Umum'])->assertOk();
+    expect($j->fresh()->nama)->toBe('Ketua Umum');
 });
 
-test('bidang yang masih punya jabatan tidak bisa dihapus', function () {
+test('bidang yang masih punya pengurus tidak bisa dihapus', function () {
     $p = Periode::create(['tahun_mulai' => 2020, 'tahun_selesai' => 2022]);
     $b = $p->bidangs()->create(['nama' => 'Umum']);
-    $p->jabatans()->create(['nama' => 'Ketua', 'bidang_id' => $b->id]);
+    $j = $p->jabatans()->create(['nama' => 'Ketua']);
+    $a = DataAnggota::create(['jemaat_id' => Jemaat::create(['nama' => 'Jemaat Satu'])->id, 'nama' => 'Budi']);
+    Pengurus::create(['periode_id' => $p->id, 'jabatan_id' => $j->id, 'bidang_id' => $b->id, 'data_anggota_id' => $a->id]);
+    $admin = User::factory()->admin()->create();
 
-    $this->actingAs(User::factory()->admin()->create())
-        ->deleteJson("/kepengurusan/{$p->id}/bidang/{$b->id}")->assertUnprocessable();
+    $this->actingAs($admin)->deleteJson("/kepengurusan/{$p->id}/bidang/{$b->id}")->assertUnprocessable();
+
+    // Jabatan tidak lagi terikat bidang, jadi bidang tanpa pengurus bisa dihapus walau jabatannya ada.
+    $kosong = $p->bidangs()->create(['nama' => 'Sosial']);
+    $this->actingAs($admin)->deleteJson("/kepengurusan/{$p->id}/bidang/{$kosong->id}")->assertOk();
+});
+
+test('foto bidang opsional, bisa diganti dan dihapus beserta filenya', function () {
+    Illuminate\Support\Facades\Storage::fake('public');
+    $p = Periode::create(['tahun_mulai' => 2020, 'tahun_selesai' => 2022]);
+    $admin = User::factory()->admin()->create();
+    $url = "/kepengurusan/{$p->id}/bidang";
+
+    $this->actingAs($admin)->postJson($url, ['nama' => 'Umum', 'jumlah_anggota' => 3])->assertOk();
+    expect(Bidang::first()->foto)->toBeNull();
+
+    $b = Bidang::first();
+    $this->actingAs($admin)->post("{$url}/{$b->id}", ['_method' => 'PUT', 'nama' => 'Umum', 'jumlah_anggota' => 3,
+        'foto' => Illuminate\Http\UploadedFile::fake()->image('umum.jpg')], ['Accept' => 'application/json'])->assertOk();
+    $lama = $b->fresh()->foto;
+    expect($lama)->toStartWith(asset('storage/bidang/'));
+    $this->actingAs($admin)->getJson("{$url}/data")->assertJsonPath('data.0.foto', $lama);
+
+    $this->actingAs($admin)->post("{$url}/{$b->id}", ['_method' => 'PUT', 'nama' => 'Umum', 'jumlah_anggota' => 3,
+        'foto' => Illuminate\Http\UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])
+        ->assertUnprocessable()->assertJsonValidationErrors('foto');
+
+    $this->actingAs($admin)->putJson("{$url}/{$b->id}", ['nama' => 'Umum', 'jumlah_anggota' => 3, 'hapus_foto' => 1])->assertOk();
+    expect($b->fresh()->foto)->toBeNull();
+    Illuminate\Support\Facades\Storage::disk('public')->assertMissing(\App\Support\FileUpload::path($lama));
+});
+
+test('daftar jabatan menampilkan nama pengurusnya dan ringkasan terisi', function () {
+    $p = Periode::create(['tahun_mulai' => 2020, 'tahun_selesai' => 2022]);
+    $b = $p->bidangs()->create(['nama' => 'Umum']);
+    $ketua = $p->jabatans()->create(['nama' => 'Ketua']);
+    $p->jabatans()->create(['nama' => 'Bendahara']);
+    $a = DataAnggota::create(['jemaat_id' => Jemaat::create(['nama' => 'Jemaat Satu'])->id, 'nama' => 'Sefnice']);
+    Pengurus::create(['periode_id' => $p->id, 'jabatan_id' => $ketua->id, 'bidang_id' => $b->id, 'data_anggota_id' => $a->id]);
+
+    $this->actingAs(User::factory()->admin()->create())->getJson("/kepengurusan/{$p->id}/jabatan/data")
+        ->assertJsonPath('total', 2)->assertJsonPath('terisi', 1)
+        ->assertJsonPath('data.0.nama', 'Bendahara')->assertJsonPath('data.0.pengurus', [])
+        ->assertJsonPath('data.1.pengurus', ['Sefnice']);
 });

@@ -35,16 +35,82 @@
 
             </div>
 
-            {{-- Notification --}}
-            <button
-                class="relative flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl hover:bg-slate-100 transition">
+            {{-- Notifikasi --}}
+            @php $belumDibaca = auth()->user()->unreadNotifications()->count(); @endphp
+            <div class="relative" id="panelNotifikasi">
+                <button type="button" id="tombolNotifikasi" aria-label="Notifikasi" aria-expanded="false"
+                    class="relative flex h-10 w-10 items-center justify-center rounded-xl transition hover:bg-slate-100 sm:h-11 sm:w-11">
+                    <i class="fa-regular fa-bell"></i>
+                    <span id="jumlahNotifikasi"
+                        class="{{ $belumDibaca ? '' : 'hidden' }} absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white">{{ $belumDibaca > 99 ? '99+' : $belumDibaca }}</span>
+                </button>
 
-                <i class="fa-regular fa-bell"></i>
+                <div id="daftarNotifikasiBox"
+                    class="absolute right-0 top-full z-50 mt-2 hidden w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+                    <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                        <p class="font-bold text-slate-800">Notifikasi</p>
+                        <button type="button" id="bacaSemuaNotifikasi" class="text-xs font-semibold text-primary hover:underline">Tandai semua dibaca</button>
+                    </div>
+                    <ul id="daftarNotifikasi" class="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto">
+                        <li class="px-4 py-8 text-center text-sm text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat...</li>
+                    </ul>
+                </div>
+            </div>
 
-                <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-red-500">
-                </span>
+            @push('addon-script')
+                <script>
+                    (function() {
+                        const urlData = @json(route('notifikasi.index'));
+                        const urlBuka = @json(url('notifikasi'));
+                        const urlBacaSemua = @json(route('notifikasi.bacaSemua'));
+                        const aman = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
 
-            </button>
+                        function aturJumlah(n) {
+                            $('#jumlahNotifikasi').text(n > 99 ? '99+' : n).toggleClass('hidden', !n);
+                        }
+
+                        function muat() {
+                            $.getJSON(urlData).done(function(res) {
+                                aturJumlah(res.belum_dibaca);
+                                $('#daftarNotifikasi').html(res.data.length ? res.data.map(n => `
+                                    <li>
+                                        <a href="${urlBuka}/${encodeURIComponent(n.id)}" class="flex gap-3 px-4 py-3 transition hover:bg-slate-50 ${n.dibaca ? '' : 'bg-primary/[0.04]'}">
+                                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${n.dibaca ? 'bg-slate-100 text-slate-400' : 'bg-primary/10 text-primary'}">
+                                                <i class="fas ${aman(n.ikon)} text-sm"></i>
+                                            </span>
+                                            <span class="min-w-0 flex-1">
+                                                <span class="flex items-start justify-between gap-2">
+                                                    <span class="text-sm ${n.dibaca ? 'font-medium text-slate-600' : 'font-bold text-slate-800'}">${aman(n.judul)}</span>
+                                                    ${n.dibaca ? '' : '<span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary"></span>'}
+                                                </span>
+                                                <span class="mt-0.5 block text-xs leading-5 text-slate-500">${aman(n.pesan)}</span>
+                                                <span class="mt-1 block text-[11px] text-slate-400">${aman(n.waktu)}</span>
+                                            </span>
+                                        </a>
+                                    </li>`).join('') : '<li class="px-4 py-10 text-center text-sm text-slate-400"><i class="fa-regular fa-bell-slash mb-2 block text-2xl"></i>Belum ada notifikasi.</li>');
+                            });
+                        }
+
+                        $('#tombolNotifikasi').on('click', function(e) {
+                            e.stopPropagation();
+                            const buka = $('#daftarNotifikasiBox').toggleClass('hidden').is(':visible');
+                            $(this).attr('aria-expanded', buka);
+                            if (buka) muat();
+                        });
+
+                        $(document).on('click', function(e) {
+                            if (!$(e.target).closest('#panelNotifikasi').length) $('#daftarNotifikasiBox').addClass('hidden');
+                        });
+
+                        $('#bacaSemuaNotifikasi').on('click', function() {
+                            $.post(urlBacaSemua, { _token: @json(csrf_token()) }).done(muat);
+                        });
+
+                        // Jumlah belum dibaca diperbarui tiap menit.
+                        setInterval(() => $.getJSON(urlData).done(res => aturJumlah(res.belum_dibaca)), 60000);
+                    })();
+                </script>
+            @endpush
 
             {{-- User --}}
             <div class="relative group">

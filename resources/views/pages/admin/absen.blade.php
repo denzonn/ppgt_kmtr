@@ -11,22 +11,29 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h2 class="text-xl font-bold text-slate-800">Absen Kegiatan</h2>
-                <p class="mt-1 text-sm text-slate-500">Buat absen, bagikan QR Code, lalu lihat daftar yang sudah mengisi.</p>
+                <p class="mt-1 text-sm text-slate-500">
+                    {{ $bolehKelola ? 'Buat absen, bagikan QR Code, lalu lihat daftar yang sudah mengisi.' : 'Absen di halaman ini hanya bisa dilihat.' }}
+                </p>
             </div>
-            <button type="button" onclick="tambahAbsen()"
-                class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90">
-                <i class="fas fa-plus"></i>
-                Buat Absen
-            </button>
+            <div class="flex shrink-0 flex-wrap gap-2">
+            @if ($bolehKelola)
+                <button type="button" id="btnBuatAbsen" onclick="tambahAbsen()"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90">
+                    <i class="fas fa-plus"></i>
+                    Buat Absen
+                </button>
+            @endif
+            </div>
         </div>
 
         <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div class="border-b border-slate-100 bg-white p-5">
+            <div class="flex flex-col gap-3 border-b border-slate-100 bg-white p-5 md:flex-row">
                 <div class="relative md:w-80">
                     <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400"></i>
                     <input type="text" id="searchAbsen" placeholder="Cari nama kegiatan..."
                         class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10">
                 </div>
+                @include('includes.filter-periode', ['id' => 'periodeAbsen'])
             </div>
 
             <div id="gridAbsen" class="grid gap-4 bg-slate-50/60 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"></div>
@@ -57,8 +64,17 @@
                 </div>
 
                 <div>
-                    <label for="absen_jabatan" class="mb-2 block text-sm font-semibold text-slate-700">Pilihan Jabatan</label>
-                    <input type="text" id="absen_jabatan" required maxlength="1000" placeholder="Contoh: Ketua, Sekretaris, Anggota"
+                    <span class="mb-2 block text-sm font-semibold text-slate-700">Pilihan Jabatan</span>
+                    <div class="grid gap-2 sm:grid-cols-3">
+                        @foreach (['Pengurus Klasis', 'Anggota PPGT', 'Undangan'] as $opsi)
+                            <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 transition hover:border-primary hover:bg-blue-50 has-[:checked]:border-primary has-[:checked]:bg-blue-50 has-[:checked]:font-semibold">
+                                <input type="checkbox" name="jabatan_opsi" value="{{ $opsi }}" checked class="rounded border-slate-300 text-primary focus:ring-primary">
+                                {{ $opsi }}
+                            </label>
+                        @endforeach
+                    </div>
+                    <label for="absen_jabatan" class="mb-2 mt-4 block text-sm font-semibold text-slate-700">Jabatan Lain <span class="font-normal text-slate-400">(opsional)</span></label>
+                    <input type="text" id="absen_jabatan" maxlength="1000" placeholder="Contoh: Ketua, Sekretaris"
                         class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm focus:border-primary focus:ring-primary">
                     <p class="mt-1 text-xs text-slate-500">Pisahkan dengan koma.</p>
                 </div>
@@ -113,6 +129,7 @@
         const absenUrl = @json(route('absen.index'));
         const absenDataUrl = @json(route('absen.getData'));
         const csrfAbsen = '{{ csrf_token() }}';
+        const bolehKelolaAbsen = @json($bolehKelola);
 
         let absenPage = 1;
         let absenSearchTimer = null;
@@ -141,7 +158,8 @@
 
             $.get(absenDataUrl, {
                 page: page,
-                search: $('#searchAbsen').val()
+                search: $('#searchAbsen').val(),
+                periode_id: $('#periodeAbsen').val() || ''
             }).done(function(res) {
                 // Halaman terakhir bisa kosong setelah isinya dihapus.
                 if (res.data.length === 0 && res.total > 0) {
@@ -162,6 +180,7 @@
                             <img src="${escapeAbsen(item.qr_url)}" alt="QR Code ${nama}" class="h-40 w-40 rounded-xl bg-white object-contain" loading="lazy">
                         </div>
                         <h4 class="mt-3 break-words font-bold text-slate-800">${nama}</h4>
+                        ${item.periode_nama ? `<p class="text-xs font-semibold text-primary">Periode ${escapeAbsen(item.periode_nama)}</p>` : ''}
                         <a href="${link}" target="_blank" rel="noopener noreferrer" class="mt-0.5 mb-3 block truncate text-xs text-slate-500 hover:text-primary">
                             <i class="fas fa-link mr-1 text-[10px]"></i>${link}
                         </a>
@@ -174,14 +193,14 @@
                                 class="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-xl bg-primary/10 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white">
                                 <i class="fas fa-download text-xs"></i> Unduh QR
                             </button>
-                            <button onclick="editAbsen(${item.id})" title="Edit"
+                            ${bolehKelolaAbsen ? `<button onclick="editAbsen(${item.id})" title="Edit"
                                 class="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-100 bg-amber-50 text-amber-600 transition hover:border-amber-200 hover:bg-amber-500 hover:text-white">
                                 <i class="fas fa-pen text-xs"></i>
                             </button>
                             <button onclick="hapusAbsen(${item.id})" title="Hapus"
                                 class="flex h-9 w-9 items-center justify-center rounded-xl border border-red-100 bg-red-50 text-red-600 transition hover:border-red-200 hover:bg-red-600 hover:text-white">
                                 <i class="fas fa-trash text-xs"></i>
-                            </button>
+                            </button>` : ''}
                         </div>
                     </div>`;
                 }).join(''));
@@ -208,7 +227,10 @@
 
             $('#absen_id').val(id);
             $('#absen_nama').val(item.nama);
-            $('#absen_jabatan').val(item.jabatan.join(', '));
+            const opsi = $('[name=jabatan_opsi]').each(function() {
+                this.checked = item.jabatan.includes(this.value);
+            }).map((_, el) => el.value).get();
+            $('#absen_jabatan').val(item.jabatan.filter(j => !opsi.includes(j)).join(', '));
             $('#modalAbsenTitle').text('Edit Absen');
             showModal('modalAbsen');
         }
@@ -226,7 +248,7 @@
                     _token: csrfAbsen,
                     _method: id ? 'PUT' : 'POST',
                     nama: $('#absen_nama').val(),
-                    jabatan: $('#absen_jabatan').val()
+                    jabatan: [...$('[name=jabatan_opsi]:checked').map((_, el) => el.value).get(), $('#absen_jabatan').val()].join(',')
                 }
             }).done(function(res) {
                 closeModal('modalAbsen');
@@ -331,6 +353,8 @@
             clearTimeout(absenSearchTimer);
             absenSearchTimer = setTimeout(() => loadAbsen(1), 300);
         });
+
+        $('#periodeAbsen').on('change', () => loadAbsen(1));
 
         loadAbsen();
     </script>

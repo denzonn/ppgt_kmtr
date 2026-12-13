@@ -30,7 +30,7 @@ class BotPendampingan
         }
 
         if (Str::startsWith($teks, ['/start', '/id'])) {
-            self::kirim($chat, "ID Telegram Anda: {$pengirim}\n\nBerikan ID ini kepada admin supaya rekap Anda bisa disimpan.");
+            self::kirim($chat, "ID Telegram Anda: {$pengirim}\nID chat ini: {$chat}\n\nBerikan ID Anda kepada admin supaya rekap Anda bisa disimpan. ID chat dipakai untuk TELEGRAM_CHAT_PENGINGAT.");
 
             return;
         }
@@ -66,13 +66,15 @@ class BotPendampingan
         return array_values(array_filter(array_map('trim', explode(',', (string) config('services.telegram.pengirim')))));
     }
 
-    public static function kirim(int|string $chat, string $teks): void
+    public static function kirim(int|string $chat, string $teks, bool $html = false): bool
     {
         try {
-            Http::timeout(10)->post(self::alamat('sendMessage'), ['chat_id' => $chat, 'text' => $teks]);
+            return Http::timeout(10)->post(self::alamat('sendMessage'), ['chat_id' => $chat, 'text' => $teks] + ($html ? ['parse_mode' => 'HTML'] : []))->ok();
         } catch (Throwable $e) {
             // Rekap tetap tersimpan walau balasan gagal terkirim.
             report($e);
+
+            return false;
         }
     }
 

@@ -39,8 +39,11 @@ class AnggotaImport implements OnEachRow, WithHeadingRow
 
     private function normalisasi($value): string
     {
+        // Tanda petik diabaikan: Excel sering mengganti ' menjadi ’, dan petik akhir sering tertinggal (Baji' Ma'rumpa').
+        $value = preg_replace("/['’‘`´ʼ]/u", '', (string) $value);
+
         return Str::upper(
-            preg_replace('/\s+/', ' ', trim((string) $value))
+            preg_replace('/\s+/', ' ', trim($value))
         );
     }
 

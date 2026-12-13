@@ -11,11 +11,12 @@
             <div>
                 <h2 class="text-xl font-bold text-slate-800">Data Anggota</h2>
                 <p class="mt-1 text-sm text-slate-500">
-                    Kelola data dan informasi seluruh anggota PPGT.
+                    {{ auth()->user()->bolehUbahAnggota() ? 'Kelola data dan informasi seluruh anggota PPGT.' : 'Data anggota PPGT di halaman ini hanya bisa dilihat.' }}
                 </p>
             </div>
 
             <div class="flex flex-wrap gap-2">
+                @if (auth()->user()->bolehUbahAnggota())
                 @unless (auth()->user()->jemaat_id)
                     <button type="button" id="btnImportAnggota"
                         class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50">
@@ -29,6 +30,7 @@
                     <i class="fas fa-plus"></i>
                     Tambah Anggota
                 </button>
+                @endif
             </div>
         </div>
 
@@ -222,6 +224,7 @@
             const urlDestroy = @json(route('data_anggota.destroy', ':id'));
             const csrfToken = @json(csrf_token());
             const urlImport = @json(route('data_anggota.import'));
+            const bolehUbahAnggota = @json(auth()->user()->bolehUbahAnggota());
 
             let searchTimer = null;
             let request = null;
@@ -445,7 +448,7 @@
                                 <i class="fas fa-eye text-xs"></i>
                             </button>
 
-                            <button type="button"
+                            ${bolehUbahAnggota ? `<button type="button"
                                 data-id="${item.id}"
                                 title="Edit Anggota"
                                 class="btnEdit flex h-9 w-9 items-center justify-center rounded-xl border border-amber-100 bg-amber-50 text-amber-600 transition hover:border-amber-200 hover:bg-amber-500 hover:text-white">
@@ -458,7 +461,7 @@
                                 title="Hapus Anggota"
                                 class="btnHapus flex h-9 w-9 items-center justify-center rounded-xl border border-red-100 bg-red-50 text-red-600 transition hover:border-red-200 hover:bg-red-600 hover:text-white">
                                 <i class="fas fa-trash text-xs"></i>
-                            </button>
+                            </button>` : ''}
                         </div>
                     </td>
                 </tr>

@@ -16,4 +16,9 @@ class Jemaat extends Model
     {
         return $this->hasMany(DataAnggota::class, 'jemaat_id');
     }
+
+    public function users()
+    {
+        return $this->hasMany(User::class);
+    }
 }

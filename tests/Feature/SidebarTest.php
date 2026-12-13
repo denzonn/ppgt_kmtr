@@ -8,7 +8,7 @@ function penggunaDenganMenu(array $menus, ?Periode $periode = null): User
 {
     $role = Role::create(['nama' => 'Role '.uniqid(), 'is_admin' => false, 'menus' => $menus]);
 
-    return User::factory()->create(['role_id' => $role->id, 'periode_id' => $periode?->id]);
+    return User::factory()->when($periode, fn ($f) => $f->untukPeriode($periode))->create(['role_id' => $role->id]);
 }
 
 test('admin melihat menu yang dikelompokkan', function () {
@@ -39,7 +39,7 @@ test('halaman peminjaman membuka grup inventaris', function () {
 });
 
 test('pengguna hanya melihat menu yang diizinkan dan grup kosong disembunyikan', function () {
-    $this->actingAs(penggunaDenganMenu(['absen']))->get('/data-absen')
+    $this->actingAs(penggunaDenganMenu(['absen'], Periode::create(['tahun_mulai' => 2025, 'tahun_selesai' => 2027])))->get('/data-absen')
         ->assertOk()
         ->assertSee(route('absen.index'), false)
         ->assertSee('data-grup="layanan" aria-expanded="true"', false)
@@ -64,7 +64,15 @@ test('menu kepengurusan tampil dalam satu grup sesuai izin dan periode', functio
 });
 
 test('tanpa periode grup kepengurusan tidak tampil', function () {
-    $this->actingAs(penggunaDenganMenu(['bidang', 'absen']))->get('/data-absen')
+    $this->actingAs(penggunaDenganMenu(['bidang', 'data_anggota']))->get(route('data_anggota.index'))
         ->assertOk()
         ->assertDontSee('data-grup="kepengurusan"', false);
+});
+
+test('menu kepengurusan berurutan bidang, jabatan, pengurus, program kerja, rekap', function () {
+    $periode = Periode::create(['tahun_mulai' => 2024, 'tahun_selesai' => 2026]);
+
+    $this->actingAs(User::factory()->untukPeriode($periode)->create())->get('/dashboard')
+        ->assertOk()
+        ->assertSeeInOrder(['>Bidang<', '>Jabatan<', '>Pengurus<', '>Program Kerja<', '>Rekap Pendampingan<'], false);
 });

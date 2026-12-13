@@ -58,7 +58,8 @@ class User extends Authenticatable
         return (bool) $this->role?->is_admin;
     }
 
-    public function bisaMenu(string $menu): bool
+    /** $abaikanKunci: anggap langkah awal kepengurusan sudah lengkap (untuk menampilkan menu bergembok). */
+    public function bisaMenu(string $menu, bool $abaikanKunci = false): bool
     {
         if (isset(Role::MENU_JEMAAT[$menu]) && ! $this->jemaat_id) {
             return false;
@@ -69,7 +70,88 @@ class User extends Authenticatable
             return false;
         }
 
-        return $this->isAdmin() || in_array($menu, $this->role?->menus ?? [], true);
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        // Pengurus periode selalu punya dashboard: langkah awal atau ringkasan periodenya.
+        if ($menu === 'dashboard' && $this->periode_id) {
+            return true;
+        }
+
+        // Selama bidang, jabatan, dan pengurus belum terisi berurutan, hanya langkah yang sudah dicapai yang terbuka.
+        if (! $abaikanKunci && $langkah = $this->langkahAwal()) {
+            return in_array($menu, array_slice(self::LANGKAH_AWAL, 0, array_search($langkah, self::LANGKAH_AWAL) + 1), true);
+        }
+
+        // Menu layanan mengikuti periode pengurus, jadi tanpa periode tidak bisa dibuka.
+        if (in_array($menu, Role::MENU_LAYANAN, true) && ! $this->periode_id) {
+            return false;
+        }
+
+        return in_array($menu, $this->role?->menus ?? [], true);
+    }
+
+    const PESAN_HANYA_LIHAT = 'Data ini hanya bisa dilihat.';
+
+    /** Urutan isian wajib pengurus periode sebelum fitur lain bisa dibuka. */
+    const LANGKAH_AWAL = ['bidang', 'jabatan', 'pengurus'];
+
+    /** Langkah awal yang belum diisi periode ini, atau null bila sudah lengkap / tidak berlaku. Disimpan per request karena sidebar memanggilnya berkali-kali. */
+    public function langkahAwal(): ?string
+    {
+        $simpan = request()->attributes;
+        $kunci = "langkah_awal.{$this->id}";
+
+        if ($simpan->has($kunci)) {
+            return $simpan->get($kunci);
+        }
+
+        $langkah = null;
+
+        if (! $this->isAdmin() && $this->periode_id) {
+            $model = ['bidang' => Bidang::class, 'jabatan' => Jabatan::class, 'pengurus' => Pengurus::class];
+
+            foreach (self::LANGKAH_AWAL as $menu) {
+                // Role yang tidak bisa mengisi langkah ini tidak ikut dikunci.
+                if (! in_array($menu, $this->role?->menus ?? [], true)) {
+                    break;
+                }
+
+                if (! $model[$menu]::where('periode_id', $this->periode_id)->exists()) {
+                    $langkah = $menu;
+                    break;
+                }
+            }
+        }
+
+        $simpan->set($kunci, $langkah);
+
+        return $langkah;
+    }
+
+    /** Menu yang sebenarnya boleh dibuka tetapi masih terkunci menunggu langkah awal. */
+    public function menuTerkunci(string $menu): bool
+    {
+        return $this->langkahAwal() !== null && $this->bisaMenu($menu, true) && ! $this->bisaMenu($menu);
+    }
+
+    /** Role kepengurusan (Pengurus Klasis) hanya membaca data anggota; yang mengubah admin dan akun jemaat. */
+    public function bolehUbahAnggota(): bool
+    {
+        return $this->isAdmin() || $this->jemaat_id || ! $this->butuhPeriode();
+    }
+
+    /** Absen dan QR Code milik satu periode; admin dan periode yang sudah serah terima hanya melihat. */
+    public function bolehKelolaLayanan(): bool
+    {
+        return ! $this->isAdmin() && $this->periode && ! $this->periode->sudahSerahTerima();
+    }
+
+    /** Linktree dipakai bersama semua periode, jadi hanya pengurus periode berjalan yang mengubahnya. */
+    public function bolehKelolaLinktree(): bool
+    {
+        return ! $this->isAdmin() && (bool) $this->periode?->isBerjalan();
     }
 
     public function butuhPeriode(): bool
@@ -79,16 +161,8 @@ class User extends Authenticatable
 
     public function homeUrl(): string
     {
-        if ($this->isAdmin()) {
+        if ($this->isAdmin() || $this->periode_id) {
             return route('dashboard');
-        }
-
-        if ($this->periode_id) {
-            foreach (array_keys(Role::MENU_KEPENGURUSAN) as $menu) {
-                if ($this->bisaMenu($menu)) {
-                    return url("/kepengurusan/{$this->periode_id}/".str_replace('_', '-', $menu));
-                }
-            }
         }
 
         $rute = [

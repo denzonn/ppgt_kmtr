@@ -2,6 +2,11 @@
 
 namespace Database\Factories;
 
+use App\Models\Bidang;
+use App\Models\DataAnggota;
+use App\Models\Jabatan;
+use App\Models\Jemaat;
+use App\Models\Pengurus;
 use App\Models\Periode;
 use App\Models\Role;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -41,9 +46,20 @@ class UserFactory extends Factory
         return $this->state(fn () => ['role_id' => Role::where('is_admin', true)->value('id')]);
     }
 
-    public function untukPeriode(Periode $periode): static
+    /** $lengkap: isi bidang, jabatan, dan pengurus periode supaya menu lain tidak terkunci (User::LANGKAH_AWAL). */
+    public function untukPeriode(Periode $periode, bool $lengkap = true): static
     {
-        return $this->state(fn () => ['periode_id' => $periode->id]);
+        return $this->state(fn () => ['periode_id' => $periode->id])
+            ->afterCreating(function () use ($periode, $lengkap) {
+                if (! $lengkap || Pengurus::where('periode_id', $periode->id)->exists()) {
+                    return;
+                }
+
+                $bidang = Bidang::firstOrCreate(['periode_id' => $periode->id, 'nama' => 'Bidang Awal']);
+                $jabatan = Jabatan::firstOrCreate(['periode_id' => $periode->id, 'nama' => 'Jabatan Awal']);
+                $anggota = DataAnggota::create(['jemaat_id' => Jemaat::firstOrCreate(['nama' => 'Jemaat Awal'])->id, 'nama' => 'Pengurus Awal']);
+                Pengurus::create(['periode_id' => $periode->id, 'jabatan_id' => $jabatan->id, 'bidang_id' => $bidang->id, 'data_anggota_id' => $anggota->id]);
+            });
     }
 
     /**

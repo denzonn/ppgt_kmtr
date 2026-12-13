@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Periode;
 use App\Models\QRCodeLink;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
@@ -12,14 +14,19 @@ class GenerateQRLinkController extends Controller
     // QR dengan koreksi kesalahan tinggi (H) hanya memuat sekitar 1.270 karakter.
     private const MAKS_LINK = 1200;
 
-    public function index()
+    public function index(Request $request)
     {
-        return view('pages.admin.generate-qr');
+        $user = $request->user();
+
+        return view('pages.admin.generate-qr', [
+            'bolehKelola' => $user->bolehKelolaLayanan(),
+            'periodes' => $user->isAdmin() ? Periode::orderByDesc('tahun_mulai')->get() : collect(),
+        ]);
     }
 
     public function getData(Request $request)
     {
-        $query = QRCodeLink::query();
+        $query = QRCodeLink::terlihatOleh($request->user(), $request->integer('periode_id'))->with('periode');
 
         if ($request->filled('search')) {
             $search = $request->search;
@@ -34,6 +41,7 @@ class GenerateQRLinkController extends Controller
 
         $items = collect($data->items())->map(function ($item) {
             $item->qr_code = $this->getQrUrl($item);
+            $item->periode_nama = $item->periode?->nama;
 
             return $item;
         });
@@ -50,6 +58,8 @@ class GenerateQRLinkController extends Controller
 
     public function store(Request $request)
     {
+        abort_unless($request->user()->bolehKelolaLayanan(), 403, User::PESAN_HANYA_LIHAT);
+
         $validated = $request->validate([
             'nama' => ['required', 'string', 'max:150'],
             'link' => ['required', 'url:http,https', 'max:' . self::MAKS_LINK],
@@ -64,6 +74,7 @@ class GenerateQRLinkController extends Controller
         $item = QRCodeLink::create([
             'nama' => $validated['nama'],
             'link' => $validated['link'],
+            'periode_id' => $request->user()->periode_id,
         ]);
 
         try {
@@ -92,7 +103,7 @@ class GenerateQRLinkController extends Controller
 
     public function show($id)
     {
-        $item = QRCodeLink::findOrFail($id);
+        $item = $this->cari($id);
 
         $item->qr_code = $this->getQrUrl($item);
 
@@ -101,7 +112,7 @@ class GenerateQRLinkController extends Controller
 
     public function update(Request $request, $id)
     {
-        $item = QRCodeLink::findOrFail($id);
+        $item = $this->cari($id, ubah: true);
 
         $validated = $request->validate([
             'nama' => ['required', 'string', 'max:150'],
@@ -137,7 +148,7 @@ class GenerateQRLinkController extends Controller
 
     public function download($id)
     {
-        $item = QRCodeLink::findOrFail($id);
+        $item = $this->cari($id);
 
         $path = $this->getQrPath($item->qr_code);
 
@@ -155,7 +166,7 @@ class GenerateQRLinkController extends Controller
 
     public function destroy($id)
     {
-        $item = QRCodeLink::findOrFail($id);
+        $item = $this->cari($id, ubah: true);
 
         $path = $this->getQrPath($item->qr_code);
 
@@ -169,6 +180,14 @@ class GenerateQRLinkController extends Controller
             'status' => true,
             'message' => 'QR Code berhasil dihapus.',
         ]);
+    }
+
+    private function cari($id, bool $ubah = false): QRCodeLink
+    {
+        $item = QRCodeLink::findOrFail($id);
+        $item->pastikanBoleh(request()->user(), $ubah);
+
+        return $item;
     }
 
     /**

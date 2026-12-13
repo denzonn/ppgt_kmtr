@@ -3,15 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
 use App\Models\Linktree;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class LinktreeController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return view('pages.admin.linktree');
+        return view('pages.admin.linktree', ['bolehKelola' => $request->user()->bolehKelolaLinktree()]);
     }
 
     public function getData()
@@ -19,8 +21,19 @@ class LinktreeController extends Controller
         return response()->json(['status' => true, 'data' => Linktree::terurut()->get()]);
     }
 
+    /** Linktree diwariskan antarperiode, jadi siapa yang mengubah dan kapan ditampilkan ke semua yang membuka halaman ini. */
+    public function riwayat()
+    {
+        $log = AuditLog::where('model', 'Linktree')->latest('id')->limit(50)
+            ->get(['user_nama', 'aksi', 'label', 'perubahan', 'created_at']);
+
+        return response()->json(['status' => true, 'data' => $log]);
+    }
+
     public function store(Request $request)
     {
+        $this->pastikanBoleh($request);
+
         $data = $this->validasi($request, $request->input('jenis') === 'judul');
 
         Linktree::create($data + ['urutan' => (int) Linktree::max('urutan') + 1]);
@@ -30,13 +43,17 @@ class LinktreeController extends Controller
 
     public function update(Request $request, Linktree $linktree)
     {
+        $this->pastikanBoleh($request);
+
         $linktree->update($this->validasi($request, $linktree->link === null));
 
         return response()->json(['status' => true, 'message' => 'Berhasil diperbarui.']);
     }
 
-    public function destroy(Linktree $linktree)
+    public function destroy(Request $request, Linktree $linktree)
     {
+        $this->pastikanBoleh($request);
+
         $linktree->delete();
 
         return response()->json(['status' => true, 'message' => 'Berhasil dihapus.']);
@@ -44,6 +61,8 @@ class LinktreeController extends Controller
 
     public function urutan(Request $request)
     {
+        $this->pastikanBoleh($request);
+
         $validated = $request->validate([
             'ids' => ['required', 'array'],
             'ids.*' => ['integer', 'distinct', 'exists:linktree,id'],
@@ -59,6 +78,11 @@ class LinktreeController extends Controller
         });
 
         return response()->json(['status' => true, 'message' => 'Urutan berhasil disimpan.']);
+    }
+
+    private function pastikanBoleh(Request $request): void
+    {
+        abort_unless($request->user()->bolehKelolaLinktree(), 403, User::PESAN_HANYA_LIHAT);
     }
 
     private function validasi(Request $request, bool $judul): array

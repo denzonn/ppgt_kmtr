@@ -33,6 +33,22 @@
             {{-- Content --}}
             <main class="p-6 lg:p-8">
 
+                @if (($langkahAwal = auth()->user()->langkahAwal()) && trim($__env->yieldContent('page')) !== 'dashboard')
+                    @php $posisiAwal = array_search($langkahAwal, \App\Models\User::LANGKAH_AWAL); @endphp
+                    <div class="mb-6 rounded-2xl border border-primary/10 bg-primary/5 p-5">
+                        <p class="font-bold text-slate-800">Lengkapi data kepengurusan terlebih dahulu</p>
+                        <p class="mt-1 text-sm text-slate-500">Isi berurutan. Fitur lain terbuka setelah ketiganya terisi.</p>
+                        <ol class="mt-4 flex flex-wrap gap-2 text-sm">
+                            @foreach (\App\Models\User::LANGKAH_AWAL as $i => $menu)
+                                <li class="inline-flex items-center gap-2 rounded-xl border px-3 py-2 {{ $i < $posisiAwal ? 'border-slate-200 bg-white text-slate-500' : ($i === $posisiAwal ? 'border-primary bg-white font-semibold text-primary' : 'border-slate-200 text-slate-400') }}">
+                                    <i class="fas {{ $i < $posisiAwal ? 'fa-circle-check' : ($i === $posisiAwal ? 'fa-circle-dot' : 'fa-lock') }}"></i>
+                                    {{ $i + 1 }}. {{ \App\Models\Role::MENU_KEPENGURUSAN[$menu] }}
+                                </li>
+                            @endforeach
+                        </ol>
+                    </div>
+                @endif
+
                 @yield('content')
 
             </main>
@@ -40,6 +56,13 @@
         </div>
 
     </div>
+
+    @php
+        $halamanTur = trim($__env->yieldContent('page'));
+        $langkahTur = [...config("tur.{$halamanTur}", [['main h2', 'Halaman ini', 'Judul dan keterangan halaman menjelaskan fungsi halaman ini.']]),
+            ['#tombolPanduan', 'Buka panduan lagi', 'Klik tombol ini kapan saja untuk mengulang panduan halaman ini.']];
+    @endphp
+    @include('includes.tur', ['kunci' => $halamanTur ?: 'umum', 'langkah' => $langkahTur])
 
     @include('includes.script')
     <script>

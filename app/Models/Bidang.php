@@ -14,7 +14,7 @@ class Bidang extends Model
         'Bidang Pelayanan Sosial & Kemasyarakatan',
     ];
 
-    protected $fillable = ['periode_id', 'nama', 'jumlah_anggota'];
+    protected $fillable = ['periode_id', 'nama', 'jumlah_anggota', 'foto'];
 
     public function periode()
     {
@@ -26,13 +26,8 @@ class Bidang extends Model
         return $this->hasMany(ProgramKerja::class);
     }
 
-    public function jabatans()
-    {
-        return $this->hasMany(Jabatan::class);
-    }
-
     public function pengurus()
     {
-        return $this->hasManyThrough(Pengurus::class, Jabatan::class);
+        return $this->hasMany(Pengurus::class);
     }
 }

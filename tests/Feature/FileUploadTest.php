@@ -79,19 +79,25 @@ test('foto inventaris tersimpan sebagai URL dan file lama terhapus saat diganti'
 });
 
 test('foto peminjaman dan pengembalian tersimpan sebagai URL', function () {
-    $this->actingAs($this->admin)->postJson($this->inv, isianInventarisFoto())->assertOk();
+    $this->actingAs($this->admin)->postJson($this->inv, isianInventarisFoto(['foto' => UploadedFile::fake()->image('c.jpg')]))->assertOk();
     $item = Inventaris::first();
 
     $this->post('/peminjaman', [
         'nama_peminjam' => 'Budi',
+        'asal_peminjam' => 'Jemaat Sudiang',
         'foto_pengambilan' => UploadedFile::fake()->image('ambil.jpg'),
         'inventaris' => [['id' => $item->id, 'jumlah' => 1]],
     ], ['Accept' => 'application/json'])->assertOk();
 
     $pinjam = PeminjamanInventaris::first();
     expect($pinjam->foto_pengambilan)->toStartWith(asset('storage/peminjaman/'));
+    expect($pinjam->asal_peminjam)->toBe('Jemaat Sudiang');
 
-    $this->actingAs($this->admin)->post('/data-peminjaman/pengembalian', [
+    // Pengajuan publik divalidasi dulu, lalu pengembalian diproses pengurus periode peminjaman itu.
+    expect($pinjam->status)->toBe('menunggu');
+    $pengurus = User::factory()->untukPeriode(Periode::find($pinjam->periode_id))->create();
+    $this->actingAs($pengurus)->postJson("/data-peminjaman/{$pinjam->id}/setujui")->assertOk();
+    $this->actingAs($pengurus)->post('/data-peminjaman/pengembalian', [
         'id' => $pinjam->id,
         'foto_pengembalian' => UploadedFile::fake()->image('kembali.jpg'),
     ], ['Accept' => 'application/json'])->assertOk();
@@ -137,4 +143,9 @@ test('rollback migrasi mengembalikan bentuk lama', function () {
 
     expect($item->fresh()->foto)->toBe('inventaris/a.png');
     expect($pinjam->fresh()->foto_pengambilan)->toBe('foto lama.png');
+});
+
+test('peminjaman wajib mencatat asal peminjam', function () {
+    $this->postJson('/peminjaman', ['nama_peminjam' => 'Budi'])->assertJsonValidationErrors('asal_peminjam');
+    expect(PeminjamanInventaris::first()?->asal_peminjam)->toBeNull();
 });

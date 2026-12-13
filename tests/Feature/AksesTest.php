@@ -37,11 +37,11 @@ test('role tanpa centang ditolak dan diizinkan setelah dicentang', function () {
     $this->actingAs($user->fresh())->get('/data-anggota')->assertOk();
 });
 
-test('pengguna periode dari dashboard diarahkan ke program kerja periodenya', function () {
+test('pengurus periode yang sudah lengkap melihat ringkasan periodenya di dashboard', function () {
     $p = Periode::create(['tahun_mulai' => 2020, 'tahun_selesai' => 2022]);
     $user = User::factory()->untukPeriode($p)->create();
     $this->actingAs($user)->get('/dashboard')
-        ->assertRedirect(url("/kepengurusan/{$p->id}/program-kerja"));
+        ->assertOk()->assertSee('Periode 2020-2022')->assertSee('Agenda 3 bulan ke depan')->assertSee('id="ringkasanPeriode"', false)->assertDontSee('id="langkahAwal"', false);
 });
 
 test('pengguna periode ditolak dari periode lain', function () {
@@ -53,7 +53,7 @@ test('pengguna periode ditolak dari periode lain', function () {
 });
 
 test('pengguna tanpa menu yang bisa dibuka diarahkan ke halaman pesan', function () {
-    $user = User::factory()->create(); // Pengurus Klasis tanpa periode_id
+    $user = User::factory()->create(['role_id' => roleDengan(['bidang', 'absen'])->id]); // role kepengurusan tanpa periode_id
     $this->actingAs($user)->get('/dashboard')->assertRedirect(route('akses.kosong'));
     $this->actingAs($user)->get(route('akses.kosong'))->assertOk()->assertSee('Hubungi admin');
 });
@@ -63,7 +63,7 @@ test('login mengabaikan intended ke halaman terlarang', function () {
     $user = User::factory()->untukPeriode($p)->create();
     $this->get('/inventaris')->assertRedirect('/login');
     $this->post('/login', ['email' => $user->email, 'password' => 'password'])
-        ->assertRedirect(url("/kepengurusan/{$p->id}/program-kerja"));
+        ->assertRedirect(route('dashboard'));
 });
 
 test('peminjaman publik tetap terbuka tanpa login', function () {
@@ -101,4 +101,44 @@ test('sidebar menampilkan nama role pengguna', function () {
     $this->actingAs(User::factory()->untukPeriode($p)->create())
         ->get("/kepengurusan/{$p->id}/program-kerja")->assertOk()
         ->assertSee('Pengurus Klasis')->assertDontSee('Administrator');
+});
+
+test('pengurus wajib mengisi bidang, jabatan, lalu pengurus sebelum fitur lain terbuka', function () {
+    $p = Periode::create(['tahun_mulai' => 2025, 'tahun_selesai' => 2027]);
+    $user = User::factory()->untukPeriode($p, lengkap: false)->create();
+
+    $this->actingAs($user)->get('/data-absen')
+        ->assertRedirect(route('kepengurusan.bidang.index', $p))->assertSessionHas('warning');
+    $this->actingAs($user)->get(route('kepengurusan.jabatan.index', $p))->assertRedirect(route('kepengurusan.bidang.index', $p));
+    $this->actingAs($user)->getJson('/data-absen/data')->assertForbidden();
+    $this->actingAs($user)->get('/dashboard')->assertOk()->assertSee('id="langkahAwal"', false)
+        ->assertSee(route('kepengurusan.bidang.index', $p))->assertSee('Isi sekarang')->assertDontSee('Isi berurutan. Fitur lain terbuka');
+    $this->actingAs($user)->get(route('kepengurusan.bidang.index', $p))->assertOk()->assertSee('Lengkapi data kepengurusan')
+        ->assertSee('data-menu-terkunci', false)->assertDontSee('href="' . route('absen.index') . '"', false)->assertSee('Isi Bidang');
+
+    $bidang = App\Models\Bidang::create(['periode_id' => $p->id, 'nama' => 'Kerohanian']);
+    $this->actingAs($user)->get(route('kepengurusan.jabatan.index', $p))->assertOk();
+    $this->actingAs($user)->get('/data-absen')->assertRedirect(route('kepengurusan.jabatan.index', $p));
+
+    App\Models\Jabatan::create(['periode_id' => $p->id, 'nama' => 'Ketua', 'bidang_id' => $bidang->id]);
+    $this->actingAs($user)->get('/data-absen')->assertRedirect(route('kepengurusan.pengurus.index', $p));
+
+    $anggota = App\Models\DataAnggota::create(['jemaat_id' => App\Models\Jemaat::create(['nama' => 'Jemaat A'])->id, 'nama' => 'Budi']);
+    App\Models\Pengurus::create(['periode_id' => $p->id, 'jabatan_id' => App\Models\Jabatan::value('id'), 'data_anggota_id' => $anggota->id]);
+    $this->actingAs($user)->get('/data-absen')->assertOk()->assertDontSee('Lengkapi data kepengurusan')->assertDontSee('data-menu-terkunci', false);
+});
+
+test('pengurus klasis hanya bisa membaca data anggota', function () {
+    $p = Periode::create(['tahun_mulai' => 2025, 'tahun_selesai' => 2027]);
+    $user = User::factory()->untukPeriode($p)->create();
+    $anggota = App\Models\DataAnggota::first();
+
+    $this->actingAs($user)->get('/data-anggota')->assertOk()->assertDontSee('id="btnTambahAnggota"', false)->assertSee('hanya bisa dilihat');
+    $this->actingAs($user)->getJson('/data-anggota/data')->assertOk();
+    $this->actingAs($user)->getJson("/data-anggota/{$anggota->id}")->assertOk();
+    $this->actingAs($user)->postJson('/data-anggota', ['nama' => 'Baru'])->assertForbidden();
+    $this->actingAs($user)->getJson("/data-anggota/{$anggota->id}/edit")->assertForbidden();
+    $this->actingAs($user)->putJson("/data-anggota/{$anggota->id}", ['nama' => 'Ubah'])->assertForbidden();
+    $this->actingAs($user)->deleteJson("/data-anggota/{$anggota->id}")->assertForbidden();
+    $this->actingAs($user)->postJson('/data-anggota/import')->assertForbidden();
 });

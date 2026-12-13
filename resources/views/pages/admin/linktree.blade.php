@@ -14,24 +14,36 @@
                 <p class="mt-1 text-sm text-slate-500">
                     Tampil untuk semua orang di
                     <a href="{{ route('linktree') }}" target="_blank" rel="noopener" class="font-semibold text-primary">{{ route('linktree') }}</a>.
-                    Gunakan tombol panah untuk mengatur urutan.
+                    {{ $bolehKelola ? 'Gunakan tombol panah untuk mengatur urutan.' : 'Hanya pengurus periode yang sedang berjalan yang bisa mengubahnya.' }}
                 </p>
             </div>
-            <div class="flex shrink-0 gap-2">
-                <button type="button" onclick="bukaFormLink('judul')"
+            <div class="flex shrink-0 flex-wrap gap-2">
+            @if ($bolehKelola)
+                <button type="button" id="btnTambahJudul" onclick="bukaFormLink('judul')"
                     class="inline-flex flex-1 items-center whitespace-nowrap justify-center gap-2 rounded-xl border border-slate-300 px-3 py-2.5 text-xs md:px-4 sm:text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
                     <i class="fas fa-heading"></i>
                     Tambah Sub-judul
                 </button>
-                <button type="button" onclick="bukaFormLink('link')"
+                <button type="button" id="btnTambahLink" onclick="bukaFormLink('link')"
                     class="inline-flex flex-1 items-center whitespace-nowrap justify-center gap-2 rounded-xl bg-primary px-3 py-2.5 text-xs md:px-4 sm:text-sm font-semibold text-white shadow-sm transition hover:opacity-90">
                     <i class="fas fa-plus"></i>
                     Tambah Link
                 </button>
+            @endif
             </div>
         </div>
 
-        <div id="daftarLink" class="space-y-3"></div>
+        <div class="grid gap-6 lg:grid-cols-3">
+            <div id="daftarLink" class="space-y-3 lg:col-span-2"></div>
+
+            <section id="panelRiwayatLink" class="h-fit rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 px-5 py-4">
+                    <h3 class="font-bold text-slate-800">Riwayat Perubahan</h3>
+                    <p class="mt-0.5 text-xs text-slate-500">50 perubahan terakhir, siapa dan kapan.</p>
+                </div>
+                <ol id="riwayatLink" class="max-h-[32rem] divide-y divide-slate-100 overflow-y-auto"></ol>
+            </section>
+        </div>
     </div>
 
     <div id="modalLink"
@@ -83,6 +95,7 @@
         const linkDataUrl = @json(route('linktree.getData'));
         const linkUrutanUrl = @json(route('linktree.urutan'));
         const csrfLink = '{{ csrf_token() }}';
+        const bolehKelolaLink = @json($bolehKelola);
 
         let linkItems = [];
 
@@ -123,7 +136,7 @@
                 '<div class="rounded-2xl border border-slate-200 bg-white py-12 text-center text-sm text-slate-500">Belum ada link.</div>' :
                 linkItems.map((item, index) => `
                 <div class="flex items-center gap-3 rounded-2xl border p-4 shadow-sm ${item.link ? 'border-slate-200 bg-white' : 'border-primary/10 bg-primary/5'}">
-                    ${tombolGeser(item, index)}
+                    ${bolehKelolaLink ? tombolGeser(item, index) : ''}
                     <div class="min-w-0 flex-1">
                         ${item.link ?
                             `<h4 class="break-words font-bold text-slate-800">${escapeLink(item.nama)}</h4>
@@ -131,6 +144,7 @@
                             `<p class="text-xs font-semibold text-primary">Sub-judul</p>
                              <h4 class="break-words font-bold text-slate-800">${escapeLink(item.nama)}</h4>`}
                     </div>
+                    ${bolehKelolaLink ? `
                     <button onclick="editLink(${item.id})" title="Edit"
                         class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-100 bg-amber-50 text-amber-600 transition hover:border-amber-200 hover:bg-amber-500 hover:text-white">
                         <i class="fas fa-pen text-xs"></i>
@@ -138,11 +152,38 @@
                     <button onclick="hapusLink(${item.id})" title="Hapus"
                         class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-red-100 bg-red-50 text-red-600 transition hover:border-red-200 hover:bg-red-600 hover:text-white">
                         <i class="fas fa-trash text-xs"></i>
-                    </button>
+                    </button>` : ''}
                 </div>`).join(''));
         }
 
+        const linkRiwayatUrl = @json(route('linktree.riwayat'));
+        const aksiLink = { dibuat: 'menambah', diubah: 'mengubah', dihapus: 'menghapus' };
+
+        function ringkasPerubahan(item) {
+            if (item.aksi !== 'diubah') return '';
+
+            return Object.entries(item.perubahan || {}).map(([kolom, nilai]) =>
+                `${escapeLink(kolom)}: ${escapeLink(nilai.lama ?? '-')} → ${escapeLink(nilai.baru ?? '-')}`).join('<br>');
+        }
+
+        function loadRiwayatLink() {
+            $.get(linkRiwayatUrl).done(function(res) {
+                $('#riwayatLink').html(res.data.length === 0 ?
+                    '<li class="px-5 py-8 text-center text-sm text-slate-500">Belum ada perubahan.</li>' :
+                    res.data.map(item => `
+                    <li class="px-5 py-3 text-sm">
+                        <p class="text-slate-700"><span class="font-semibold">${escapeLink(item.user_nama || 'Sistem')}</span>
+                            ${aksiLink[item.aksi] || escapeLink(item.aksi)} <span class="font-semibold">${escapeLink(item.label || '')}</span></p>
+                        ${ringkasPerubahan(item) ? `<p class="mt-1 break-words text-xs text-slate-500">${ringkasPerubahan(item)}</p>` : ''}
+                        <time class="mt-1 block text-xs text-slate-400">${new Date(item.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</time>
+                    </li>`).join(''));
+            }).fail(function() {
+                $('#riwayatLink').html('<li class="px-5 py-8 text-center text-sm text-red-600">Gagal memuat riwayat.</li>');
+            });
+        }
+
         function loadLink() {
+            loadRiwayatLink();
             $.get(linkDataUrl).done(function(res) {
                 linkItems = res.data;
                 renderLink();
@@ -169,7 +210,7 @@
                     _method: 'PUT',
                     ids: linkItems.map(item => item.id)
                 }
-            }).fail(function(xhr) {
+            }).done(loadRiwayatLink).fail(function(xhr) {
                 pesanGagalLink(xhr, 'Urutan gagal disimpan.');
                 loadLink();
             });

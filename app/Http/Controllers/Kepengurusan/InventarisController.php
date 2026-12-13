@@ -12,6 +12,7 @@ use App\Support\FileUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Inventaris dicatat sekali lalu otomatis lanjut ke periode berikutnya.
@@ -43,8 +44,15 @@ class InventarisController extends Controller
         $search = trim((string) $request->input('search', ''));
         $jenis = trim((string) $request->input('jenis', ''));
 
+        // Keterangan terakhir dari riwayat ikut tampil di daftar, misalnya alasan barang rusak atau hilang.
         $query = Inventaris::query()->with('kondisi')
-            ->when($request->input('status') === 'dihapus', fn ($q) => $q->onlyTrashed());
+            ->select('inventaris.*')
+            ->addSelect(['keterangan_terakhir' => InventarisRiwayat::select('keterangan')
+                ->whereColumn('inventaris_id', 'inventaris.id')->whereNotNull('keterangan')->latest('id')->limit(1)])
+            ->when($request->input('status') === 'dihapus', fn ($q) => $q->onlyTrashed())
+            ->when(in_array($request->input('status'), ['rusak', 'hilang'], true), fn ($q) => $q->whereHas('kondisi', fn ($k) => $k
+                ->where('kondisi', ucfirst($request->input('status')))->where('jumlah', '>', 0)))
+            ->when($request->input('status') === 'baik', fn ($q) => $this->masihBaik($q));
 
         // Pencarian mencakup nama, kode inventaris, dan jenis.
         if ($search !== '') {
@@ -72,7 +80,8 @@ class InventarisController extends Controller
             'last_page' => $paginator->lastPage(),
             'per_page' => $paginator->perPage(),
             'stats' => $this->getStats(),
-            'laporan' => $this->laporan($periode),
+            // Laporan dan riwayat hanya untuk admin.
+            'laporan' => $request->user()->isAdmin() ? $this->laporan($periode) : null,
         ]);
     }
 
@@ -101,6 +110,13 @@ class InventarisController extends Controller
             'total_nilai' => $totalNilai,
             'total_barang' => array_sum($kondisi),
             'kondisi' => $kondisi,
+            // Jumlah jenis barang per tab daftar.
+            'tab' => [
+                'baik' => $this->masihBaik(Inventaris::query())->count(),
+                'rusak' => Inventaris::whereHas('kondisi', fn ($k) => $k->where('kondisi', 'Rusak')->where('jumlah', '>', 0))->count(),
+                'hilang' => Inventaris::whereHas('kondisi', fn ($k) => $k->where('kondisi', 'Hilang')->where('jumlah', '>', 0))->count(),
+                'dihapus' => Inventaris::onlyTrashed()->count(),
+            ],
         ];
     }
 
@@ -129,6 +145,8 @@ class InventarisController extends Controller
     /** Riwayat satu barang (semua periode) atau seluruh riwayat periode ini. */
     public function riwayat(Request $request, Periode $periode)
     {
+        abort_unless($request->user()->isAdmin(), 403, 'Riwayat inventaris hanya bisa dilihat admin.');
+
         $id = $request->integer('inventaris');
 
         $data = InventarisRiwayat::with(['inventaris:id,nama,kode_inventaris', 'periode', 'user:id,name'])
@@ -148,6 +166,7 @@ class InventarisController extends Controller
                 'user' => $r->user?->name,
                 'kondisi_sebelum' => $r->kondisi_sebelum,
                 'kondisi_sesudah' => $r->kondisi_sesudah,
+                'perubahan' => $r->perubahan,
                 'keterangan' => $r->keterangan,
                 'tanggal' => $r->created_at->format('d/m/Y H:i'),
             ]);
@@ -187,18 +206,58 @@ class InventarisController extends Controller
         return $kode;
     }
 
-    private function validasi(Request $request): void
+    /** Foto wajib untuk barang baru dan untuk barang lama yang belum punya foto. */
+    private function validasi(Request $request, bool $fotoWajib = true): void
     {
         $request->validate([
             'jenis' => ['required', Rule::in(['PAK', 'PDP', 'PPL'])],
             'nama' => 'required|string|max:255',
             'tanggal_perolehan' => 'required|date',
             'harga' => 'required|numeric|min:0',
-            'foto' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+            'foto' => [$fotoWajib ? 'required' : 'nullable', 'image', 'mimes:jpeg,png,jpg,gif', 'max:2048'],
             'kondisi' => 'required|array:Baik,Kurang Baik,Rusak,Hilang',
             'kondisi.*' => 'required|integer|min:0',
             'keterangan' => 'nullable|string|max:255',
+        ], [
+            'foto.required' => 'Foto inventaris wajib diunggah.',
+            'foto.image' => 'Foto harus berupa gambar.',
+            'foto.mimes' => 'Foto harus berformat JPG, PNG, atau GIF.',
+            'foto.max' => 'Ukuran foto maksimal 2 MB.',
         ]);
+    }
+
+    /** Barang yang masih punya unit baik atau kurang baik (barang lama tanpa data kondisi ikut di sini). */
+    private function masihBaik($query)
+    {
+        return $query->where(fn ($q) => $q
+            ->whereHas('kondisi', fn ($k) => $k->whereIn('kondisi', ['Baik', 'Kurang Baik'])->where('jumlah', '>', 0))
+            ->orWhereDoesntHave('kondisi', fn ($k) => $k->where('jumlah', '>', 0)));
+    }
+
+    /**
+     * Rusak dan hilang tidak bisa dikurangi lagi (hanya bertambah), dan setiap perubahan
+     * jumlah kurang baik, rusak, atau hilang wajib disertai keterangan.
+     */
+    private function cekKondisi(Request $request, array $sebelum = []): void
+    {
+        $galat = [];
+
+        foreach (['Rusak', 'Hilang'] as $k) {
+            if ((int) $request->input("kondisi.$k") < ($sebelum[$k] ?? 0)) {
+                $galat["kondisi.$k"] = "Jumlah " . strtolower($k) . " tidak bisa dikurangi (sebelumnya {$sebelum[$k]}).";
+            }
+        }
+
+        $berubah = collect(['Kurang Baik', 'Rusak', 'Hilang'])
+            ->contains(fn ($k) => (int) $request->input("kondisi.$k") !== ($sebelum[$k] ?? 0));
+
+        if ($berubah && blank($request->keterangan)) {
+            $galat['keterangan'] = 'Keterangan wajib diisi kalau ada barang kurang baik, rusak, atau hilang.';
+        }
+
+        if ($galat) {
+            throw ValidationException::withMessages($galat);
+        }
     }
 
     private function bolehUbah(Periode $periode): void
@@ -206,9 +265,10 @@ class InventarisController extends Controller
         abort_if($periode->sudahSerahTerima(), 403, 'Periode ini sudah serah terima. Data inventaris hanya bisa dilihat.');
     }
 
-    private function catat(Periode $periode, Inventaris $inventaris, string $aksi, ?array $sebelum, ?array $sesudah, ?string $keterangan): void
+    private function catat(Periode $periode, Inventaris $inventaris, string $aksi, ?array $sebelum, ?array $sesudah, ?string $keterangan, ?array $perubahan = null): void
     {
         $inventaris->riwayat()->create([
+            'perubahan' => $perubahan ?: null,
             'periode_id' => $periode->id,
             'user_id' => auth()->id(),
             'aksi' => $aksi,
@@ -222,6 +282,7 @@ class InventarisController extends Controller
     {
         $this->bolehUbah($periode);
         $this->validasi($request);
+        $this->cekKondisi($request);
 
         $imageName = $request->hasFile('foto') ? FileUpload::simpan($request->file('foto'), 'inventaris') : null;
 
@@ -265,7 +326,15 @@ class InventarisController extends Controller
 
         $inventaris = Inventaris::findOrFail($id);
 
-        $this->validasi($request);
+        $this->validasi($request, ! $inventaris->foto);
+
+        // Barang yang semua unitnya sudah rusak atau hilang hanya bisa dilihat.
+        $kondisiLama = $inventaris->petaKondisi();
+        if ($kondisiLama && ! (($kondisiLama['Baik'] ?? 0) + ($kondisiLama['Kurang Baik'] ?? 0))) {
+            return response()->json(['status' => false, 'message' => 'Semua unit barang ini sudah rusak atau hilang, jadi hanya bisa dilihat.'], 422);
+        }
+
+        $this->cekKondisi($request, $kondisiLama);
 
         $data = [
             'jenis' => $request->jenis,
@@ -289,8 +358,15 @@ class InventarisController extends Controller
 
         DB::transaction(function () use ($request, $periode, $inventaris, $data, $id) {
             $sebelum = $inventaris->petaKondisi();
+            $dataLama = $inventaris->only(array_keys($data));
 
             $inventaris->update($data);
+
+            // Inventaris diwariskan antarperiode, jadi perubahan data barangnya juga dicatat, bukan hanya kondisinya.
+            $perubahan = [];
+            foreach (array_diff_key($inventaris->getChanges(), ['updated_at' => 0]) as $kolom => $baru) {
+                $perubahan[$kolom] = $kolom === 'foto' ? ['lama' => null, 'baru' => 'diganti'] : ['lama' => $dataLama[$kolom] ?? null, 'baru' => $baru];
+            }
 
             // Hanya kondisi yang berubah yang disentuh, supaya audit log mencatat perubahan sebenarnya.
             $lama = InventarisKondisi::where('id_inventaris', $id)->get()->keyBy('kondisi');
@@ -306,8 +382,17 @@ class InventarisController extends Controller
 
             $sesudah = $inventaris->petaKondisi();
 
-            if ($sebelum != $sesudah) {
-                $this->catat($periode, $inventaris, 'diubah', $sebelum, $sesudah, $request->keterangan);
+            // Keterangan saja (tanpa perubahan jumlah) tetap dicatat supaya tidak hilang.
+            if ($sebelum != $sesudah || $perubahan || filled($request->keterangan)) {
+                $this->catat($periode, $inventaris, 'diubah', $sebelum, $sesudah, $request->keterangan, $perubahan);
+            }
+
+            $tambahRusak = collect(['Rusak', 'Hilang'])
+                ->map(fn ($k) => ($sesudah[$k] ?? 0) - ($sebelum[$k] ?? 0) > 0 ? (($sesudah[$k] ?? 0) - ($sebelum[$k] ?? 0)).' '.strtolower($k) : null)
+                ->filter();
+            if ($tambahRusak->isNotEmpty()) {
+                \App\Support\Notifikasi::kirim(\App\Support\Notifikasi::admin(), 'Barang rusak atau hilang', "{$inventaris->nama}: bertambah {$tambahRusak->join(' dan ')}. ".$request->keterangan,
+                    route('kepengurusan.inventaris.index', $periode), 'fa-triangle-exclamation');
             }
         });
 
@@ -330,7 +415,7 @@ class InventarisController extends Controller
         );
 
         $sedangDipinjam = PeminjamanDetail::where('id_inventaris', $id)
-            ->whereHas('peminjaman', fn ($q) => $q->where('status', 'dipinjam'))
+            ->whereHas('peminjaman', fn ($q) => $q->whereIn('status', \App\Models\PeminjamanInventaris::STATUS_MEMAKAI_STOK))
             ->exists();
 
         if ($sedangDipinjam) {
@@ -344,6 +429,10 @@ class InventarisController extends Controller
             $this->catat($periode, $inventaris, 'dihapus', $inventaris->petaKondisi(), null, $request->keterangan);
             $inventaris->delete();
         });
+
+        \App\Support\Notifikasi::kirim(\App\Support\Notifikasi::admin(), 'Inventaris dihapus',
+            "{$inventaris->nama} ({$inventaris->kode_inventaris}) dihapus. Alasan: {$request->keterangan}",
+            route('kepengurusan.inventaris.index', $periode), 'fa-trash');
 
         return response()->json([
             'status' => true,

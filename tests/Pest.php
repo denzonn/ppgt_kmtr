@@ -48,3 +48,9 @@ function something()
 {
     // ..
 }
+
+/** Isian inventaris dengan foto, karena foto barang baru wajib. */
+function denganFoto(array $isian): array
+{
+    return $isian + ['foto' => Illuminate\Http\UploadedFile::fake()->image('barang.jpg')];
+}

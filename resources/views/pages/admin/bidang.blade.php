@@ -19,86 +19,16 @@
             </button>
         </div>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div class="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-sm font-medium text-slate-500">Total Bidang</p>
-                        <h3 id="statBidang" class="mt-2 text-2xl font-bold text-slate-800">0</h3>
-                    </div>
-                    <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                        <i class="fas fa-sitemap text-xl"></i>
-                    </div>
-                </div>
-                <p class="mt-3 text-xs text-slate-400">Bidang pada periode ini</p>
-            </div>
-            <div class="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-sm font-medium text-slate-500">Jumlah Orang</p>
-                        <h3 id="statKuota" class="mt-2 text-2xl font-bold text-slate-800">0</h3>
-                    </div>
-                    <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                        <i class="fas fa-users text-xl"></i>
-                    </div>
-                </div>
-                <p class="mt-3 text-xs text-slate-400">Total orang yang direncanakan</p>
-            </div>
-            <div class="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <p class="text-sm font-medium text-slate-500">Pengurus Terisi</p>
-                        <h3 id="statTerisi" class="mt-2 text-2xl font-bold text-slate-800">0</h3>
-                    </div>
-                    <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                        <i class="fas fa-user-check text-xl"></i>
-                    </div>
-                </div>
-                <p class="mt-3 text-xs text-slate-400">Sudah dipilih dari data anggota</p>
-            </div>
+        <div class="relative sm:w-96">
+            <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400"></i>
+            <input type="text" id="searchBidang" placeholder="Cari nama bidang..." class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-4 focus:ring-primary/10">
         </div>
 
-        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-
-            <div class="border-b border-slate-100 bg-white p-5">
-                <div class="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
-                    <div class="flex items-center gap-2">
-                        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                            <i class="fas fa-sitemap"></i>
-                        </div>
-                        <div>
-                            <h3 class="font-bold text-slate-800">Daftar Bidang</h3>
-                            <p class="mt-0.5 text-xs text-slate-500">Bidang yang telah terdaftar.</p>
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:flex xl:items-center">
-                        <div class="relative">
-                            <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400"></i>
-                            <input type="text" id="searchBidang" placeholder="Cari nama bidang..." class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10">
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="overflow-x-auto">
-                <table class="w-full min-w-[820px] border-collapse text-left">
-                    <thead>
-                        <tr class="border-b border-slate-100 bg-slate-50/80">
-                            <th class="px-5 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Nama Bidang</th>
-                            <th class="text-center px-5 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Jabatan</th>
-                            <th class="text-center px-5 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Program Kerja</th>
-                            <th class="px-5 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Jumlah Orang</th>
-                            <th class="text-center px-5 py-4 text-[11px] font-bold uppercase tracking-wider text-slate-500">Aksi</th>
-                            </tr>
-                    </thead>
-                    <tbody id="tableBidang" class="divide-y divide-slate-100">
-                        <tr><td colspan="5" class="px-6 py-16 text-center text-sm text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat data bidang...</td></tr>
-                    </tbody>
-                </table>
-            </div>
-
-            <div id="paginationBidang" class="flex flex-wrap justify-end gap-2 border-t border-slate-100 bg-white px-5 py-4 empty:hidden"></div>
+        <div id="gridBidang" class="grid gap-6 md:grid-cols-2">
+            <div class="col-span-full py-12 text-center text-sm text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat data bidang...</div>
         </div>
+
+        <div id="paginationBidang" class="flex flex-wrap justify-end gap-2 empty:hidden"></div>
     </div>
 
     {{-- Modal Tambah/Edit --}}
@@ -139,6 +69,21 @@
                     text-sm focus:border-primary focus:ring-primary">
                 </div>
 
+                <div>
+                    <label for="bidang_foto" class="mb-2 block text-sm font-semibold text-slate-700">
+                        Foto Bidang <span class="text-xs font-normal text-slate-400">(opsional)</span>
+                    </label>
+                    <div class="overflow-hidden rounded-xl border border-slate-200">
+                        <img id="bidang_preview" alt="Preview foto bidang" class="hidden h-36 w-full object-cover">
+                        <div id="bidang_preview_kosong" class="flex h-36 items-center justify-center bg-primary text-white/80">
+                            <i class="fas fa-image text-3xl"></i>
+                        </div>
+                    </div>
+                    <input type="file" id="bidang_foto" accept="image/jpeg,image/png,image/jpg,image/gif,image/webp" class="mt-3 block w-full text-sm text-slate-600">
+                    <p class="mt-1 text-xs text-slate-500">JPG, PNG, GIF, WEBP. Maksimal 2 MB. Tanpa foto, kartu memakai gambar bawaan.</p>
+                    <button type="button" id="btnHapusFotoBidang" class="mt-1 hidden text-xs font-semibold text-red-600">Hapus foto</button>
+                </div>
+
                 <div class="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
                     <button type="button" onclick="tutupModalBidang()"
                         class="rounded-xl border border-slate-300 px-5 py-3
@@ -176,6 +121,22 @@
             } [c]));
         }
 
+        // Sampul bawaan: warna primary dengan lingkaran hiasan dan inisial bidang.
+        function sampulBidang(item) {
+            if (item.foto) {
+                return `<img src="${escapeBidang(item.foto)}" alt="Foto ${escapeBidang(item.nama)}" loading="lazy" class="h-full w-full object-cover">`;
+            }
+
+            const inisial = String(item.nama).replace(/^bidang\s+/i, '').trim().split(/\s+/).filter(k => /\w/.test(k)).slice(0, 2).map(k => k[0]).join('').toUpperCase();
+
+            return `
+                <div class="relative flex h-full w-full items-center justify-center overflow-hidden bg-primary">
+                    <span class="absolute -right-6 -top-8 h-28 w-28 rounded-full bg-white/10"></span>
+                    <span class="absolute -bottom-10 left-6 h-24 w-24 rounded-full bg-white/10"></span>
+                    <span class="relative text-4xl font-black tracking-wider text-white/90">${escapeBidang(inisial) || '<i class="fas fa-sitemap"></i>'}</span>
+                </div>`;
+        }
+
         function urlBidang(id) {
             return `${bidangBaseUrl.replace(/\/$/, '')}/${encodeURIComponent(id)}`;
         }
@@ -188,8 +149,38 @@
             closeModal('modalBidang');
         }
 
+        let hapusFotoBidang = false;
+
+        function tampilkanFotoBidang(url) {
+            $('#bidang_preview').attr('src', url || '').toggleClass('hidden', !url);
+            $('#bidang_preview_kosong').toggleClass('hidden', Boolean(url)).toggleClass('flex', !url);
+            $('#btnHapusFotoBidang').toggleClass('hidden', !url);
+        }
+
+        $('#bidang_foto').on('change', function() {
+            const file = this.files[0];
+            if (!file) return;
+
+            if (!['image/jpeg', 'image/png', 'image/jpg', 'image/gif', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+                $(this).val('');
+                Swal.fire('Gagal', 'Foto harus berformat JPG, PNG, GIF, atau WEBP dan maksimal 2 MB.', 'error');
+                return;
+            }
+
+            hapusFotoBidang = false;
+            tampilkanFotoBidang(URL.createObjectURL(file));
+        });
+
+        $('#btnHapusFotoBidang').on('click', function() {
+            $('#bidang_foto').val('');
+            hapusFotoBidang = true;
+            tampilkanFotoBidang(null);
+        });
+
         function tambahBidang() {
             $('#formBidang')[0].reset();
+            hapusFotoBidang = false;
+            tampilkanFotoBidang(null);
             $('#bidang_id').val('');
             $('#modalBidangTitle').text('Tambah Bidang');
             bukaModalBidang();
@@ -201,6 +192,8 @@
                 $('#bidang_id').val(item.id);
                 $('#bidang_nama').val(item.nama);
                 $('#bidang_jumlah').val(item.jumlah_anggota);
+                hapusFotoBidang = false;
+                tampilkanFotoBidang(item.foto);
                 $('#modalBidangTitle').text('Edit Bidang');
                 bukaModalBidang();
             }).fail(function() {
@@ -214,15 +207,22 @@
             const id = $('#bidang_id').val();
             const btn = $('#btnSimpanBidang');
 
+            const isian = new FormData();
+            const foto = $('#bidang_foto')[0].files[0];
+
+            isian.append('_token', '{{ csrf_token() }}');
+            isian.append('_method', id ? 'PUT' : 'POST');
+            isian.append('nama', $('#bidang_nama').val());
+            isian.append('jumlah_anggota', $('#bidang_jumlah').val());
+            if (foto) isian.append('foto', foto);
+            if (hapusFotoBidang) isian.append('hapus_foto', '1');
+
             $.ajax({
                 url: id ? urlBidang(id) : bidangBaseUrl,
                 type: 'POST',
-                data: {
-                    _token: '{{ csrf_token() }}',
-                    _method: id ? 'PUT' : 'POST',
-                    nama: $('#bidang_nama').val(),
-                    jumlah_anggota: $('#bidang_jumlah').val()
-                },
+                data: isian,
+                processData: false,
+                contentType: false,
                 beforeSend: () => btn.prop('disabled', true),
                 success: function(res) {
                     tutupModalBidang();
@@ -258,46 +258,49 @@
                 const data = res.data || [];
 
                 if (data.length === 0) {
-                    $('#tableBidang').html(
-                        '<tr><td colspan="5" class="px-6 py-16 text-center text-sm text-slate-500">Bidang tidak ditemukan.</td></tr>'
-                    );
+                    $('#gridBidang').html(`
+                        <div class="col-span-full py-12 text-center">
+                            <p class="text-sm text-slate-500">${$('#searchBidang').val().trim() ? 'Bidang tidak ditemukan.' : 'Belum ada bidang. Klik Tambah Bidang untuk mulai.'}</p>
+                        </div>`);
                     $('#paginationBidang').html('');
                     return;
                 }
 
-                $('#statBidang').text(res.total);
-                $('#statKuota').text(data.reduce((n, b) => n + Number(b.jumlah_anggota || 0), 0));
-                $('#statTerisi').text(data.reduce((n, b) => n + Number(b.pengurus_count), 0));
 
-                $('#tableBidang').html(data.map(function(item) {
+                $('#gridBidang').html(data.map(function(item, i) {
                     const terisi = Number(item.pengurus_count);
                     const kuota = item.jumlah_anggota === null ? null : Number(item.jumlah_anggota);
                     const persen = kuota ? Math.min(100, Math.round(terisi / kuota * 100)) : 0;
+                    const nomor = String(Number(res.from || 1) + i).padStart(2, '0');
                     const isi = kuota === null ?
-                        `<button onclick="editBidang(${item.id})" class="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 transition hover:bg-amber-100">Tentukan jumlah orang</button>` :
-                        `<div class="flex items-center gap-3">
-                            <div class="h-2 w-32 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-primary" style="width: ${persen}%"></div></div>
-                            <span class="whitespace-nowrap text-sm font-medium text-slate-700">${terisi} / ${kuota} orang</span>
-                        </div>`;
+                        `<button onclick="editBidang(${item.id})" class="w-full rounded-xl border border-dashed border-slate-300 py-2 text-xs font-semibold text-slate-500 transition hover:border-primary hover:text-primary">Tentukan jumlah orang</button>` :
+                        `<div class="flex items-center justify-between text-xs">
+                            <span class="text-slate-500">Pengurus terisi</span>
+                            <span class="font-semibold text-slate-700">${terisi} / ${kuota} orang</span>
+                        </div>
+                        <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-primary" style="width: ${persen}%"></div></div>`;
 
                     return `
-                    <tr class="group transition duration-150 hover:bg-primary/[0.035]">
-                        <td class="px-5 py-4 font-semibold text-slate-800">${escapeBidang(item.nama)}</td>
-                        <td class="px-5 py-4 text-center text-sm text-slate-600">${Number(item.jabatans_count)}</td>
-                        <td class="px-5 py-4 text-center text-sm text-slate-600">${Number(item.program_kerjas_count)}</td>
-                        <td class="px-5 py-4">${isi}</td>
-                        <td class="px-5 py-4"><div class="flex items-center justify-center gap-2">
-                                <button onclick="editBidang(${item.id})" title="Edit" class="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-100 bg-amber-50 text-amber-600 transition hover:border-amber-200 hover:bg-amber-500 hover:text-white"><i class="fas fa-pen text-xs"></i></button>
-                                <button onclick="hapusBidang(${item.id})" title="Hapus" class="flex h-9 w-9 items-center justify-center rounded-xl border border-red-100 bg-red-50 text-red-600 transition hover:border-red-200 hover:bg-red-600 hover:text-white"><i class="fas fa-trash text-xs"></i></button>
-                            </div></td>
-                    </tr>`;
+                    <article class="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+                        <div class="relative h-48 shrink-0 md:h-56">
+                            ${sampulBidang(item)}
+                            <span class="absolute left-3 top-3 rounded-lg bg-white/90 px-2.5 py-1 text-xs font-bold text-primary shadow-sm">${nomor}</span>
+                        </div>
+                        <div class="flex flex-1 flex-col p-5 pt-4">
+                        <h4 class="break-words font-bold leading-snug text-slate-800">${escapeBidang(item.nama)}</h4>
+                        <p class="mt-0.5 text-xs text-slate-500">${Number(item.program_kerjas_count)} program kerja</p>
+                        <div class="mt-4 flex-1">${isi}</div>
+                        <div class="mt-5 flex gap-2 border-t border-slate-100 pt-4">
+                            <button onclick="editBidang(${item.id})" class="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 transition hover:border-primary hover:text-primary"><i class="fas fa-pen text-xs"></i> Ubah</button>
+                            <button onclick="hapusBidang(${item.id})" title="Hapus" class="flex h-9 w-9 items-center justify-center rounded-xl border border-red-100 bg-red-50 text-red-600 transition hover:border-red-200 hover:bg-red-600 hover:text-white"><i class="fas fa-trash text-xs"></i></button>
+                        </div>
+                        </div>
+                    </article>`;
                 }).join(''));
 
                 renderPaginationBidang(res);
             }).fail(function() {
-                $('#tableBidang').html(
-                    '<tr><td colspan="5" class="px-6 py-10 text-center text-sm text-red-600">Gagal memuat data bidang.</td></tr>'
-                );
+                $('#gridBidang').html('<div class="col-span-full py-10 text-center text-sm text-red-600">Gagal memuat data bidang.</div>');
             });
         }
 

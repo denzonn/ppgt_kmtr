@@ -33,6 +33,8 @@ return [
         'token' => env('TELEGRAM_BOT_TOKEN'),
         'rahasia_webhook' => env('TELEGRAM_WEBHOOK_SECRET'),
         'pengirim' => env('TELEGRAM_PENGIRIM', ''),
+        // ID chat/grup penerima pengingat program kerja tiap awal bulan, pisahkan dengan koma.
+        'pengingat' => env('TELEGRAM_CHAT_PENGINGAT', ''),
     ],
 
     'slack' => [

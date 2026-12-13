@@ -11,13 +11,19 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <h2 class="text-xl font-bold text-slate-800">Generator QR Code</h2>
-                <p class="mt-1 text-sm text-slate-500">Buat QR Code dari link dan unduh dalam format PNG.</p>
+                <p class="mt-1 text-sm text-slate-500">
+                    {{ $bolehKelola ? 'Buat QR Code dari link dan unduh dalam format PNG.' : 'QR Code di halaman ini hanya bisa dilihat dan diunduh.' }}
+                </p>
             </div>
-            <button type="button" onclick="tambahQR()"
-                class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90">
-                <i class="fas fa-plus"></i>
-                Buat QR Code
-            </button>
+            <div class="flex shrink-0 flex-wrap gap-2">
+            @if ($bolehKelola)
+                <button type="button" id="btnBuatQR" onclick="tambahQR()"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90">
+                    <i class="fas fa-plus"></i>
+                    Buat QR Code
+                </button>
+            @endif
+            </div>
         </div>
 
         <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -33,6 +39,7 @@
                             <p class="mt-0.5 text-xs text-slate-500">QR Code yang telah dibuat.</p>
                         </div>
                     </div>
+                    @include('includes.filter-periode', ['id' => 'periodeQR'])
                     <div class="relative md:w-80">
                         <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400"></i>
                         <input type="text" id="searchQR" placeholder="Cari nama atau link..."
@@ -139,6 +146,7 @@
         const qrBaseUrl = @json(route('generate_qr.index'));
         const qrDataUrl = @json(route('generate_qr.getData'));
         const qrStoreUrl = @json(route('generate_qr.store'));
+        const bolehKelolaQR = @json($bolehKelola);
         
         let qrPage = 1;
         let qrSearchTimer = null;
@@ -267,7 +275,8 @@ function tambahQR() {
 
             qrRequest = $.get(qrDataUrl, {
                 page: page,
-                search: $('#searchQR').val()
+                search: $('#searchQR').val(),
+                periode_id: $('#periodeQR').val() || ''
             }).done(function(res) {
                 const data = res.data || [];
 
@@ -284,8 +293,8 @@ function tambahQR() {
                         '<span class="text-sm text-slate-500">QR Code tidak ditemukan.</span>' :
                         `<div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary"><i class="fas fa-qrcode text-2xl"></i></div>
                         <h3 class="mt-4 font-bold text-slate-800">Belum Ada QR Code</h3>
-                        <p class="mt-1 text-sm text-slate-500">Buat QR Code pertama dari nama dan link tujuan.</p>
-                        <button type="button" onclick="tambahQR()" class="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"><i class="fas fa-plus"></i>Buat QR Code</button>`));
+                        ${bolehKelolaQR ? `<p class="mt-1 text-sm text-slate-500">Buat QR Code pertama dari nama dan link tujuan.</p>
+                        <button type="button" onclick="tambahQR()" class="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90"><i class="fas fa-plus"></i>Buat QR Code</button>` : ''}`));
                     $('#paginationQR').html('');
                     return;
                 }
@@ -298,6 +307,7 @@ function tambahQR() {
                     <div class="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:shadow-md">
                         <div class="flex justify-center rounded-xl border border-slate-100 p-2">${gambarQR(item)}</div>
                         <h4 class="mt-3 break-words font-bold text-slate-800">${nama}</h4>
+                        ${item.periode_nama ? `<p class="text-xs font-semibold text-primary">Periode ${escapeQR(item.periode_nama)}</p>` : ''}
                         <a href="${link}" target="_blank" rel="noopener noreferrer" title="${link}"
                             class="mt-0.5 mb-3 block truncate text-xs text-slate-500 hover:text-primary">
                             <i class="fas fa-link mr-1 text-[10px]"></i>${link}
@@ -307,14 +317,14 @@ function tambahQR() {
                                 class="inline-flex h-9 flex-1 items-center justify-center gap-2 rounded-xl bg-primary/10 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white">
                                 <i class="fas fa-download text-xs"></i> Unduh PNG
                             </button>
-                            <button onclick="editQR(${item.id})" title="Edit"
+                            ${bolehKelolaQR ? `<button onclick="editQR(${item.id})" title="Edit"
                                 class="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-100 bg-amber-50 text-amber-600 transition hover:border-amber-200 hover:bg-amber-500 hover:text-white">
                                 <i class="fas fa-pen text-xs"></i>
                             </button>
                             <button onclick="hapusQR(${item.id})" title="Hapus"
                                 class="flex h-9 w-9 items-center justify-center rounded-xl border border-red-100 bg-red-50 text-red-600 transition hover:border-red-200 hover:bg-red-600 hover:text-white">
                                 <i class="fas fa-trash text-xs"></i>
-                            </button>
+                            </button>` : ''}
                         </div>
                     </div>`;
                 }).join(''));
@@ -597,6 +607,8 @@ function tambahQR() {
                 loadQR(1);
             }, 400);
         });
+
+        $('#periodeQR').on('change', () => loadQR(1));
 
         $(document).ready(function() {
             loadQR();
