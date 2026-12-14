@@ -30,9 +30,6 @@
             ['bg-amber-400', 'Kuning perak', 'Kematangan, kebijaksanaan, keabadian, dan sukacita'],
             ['border-2 border-blue-300 bg-white', 'Putih', 'Kemurnian pelayanan dan kesucian persekutuan'],
         ];
-        $namaBulan = fn ($bulan, $format = 'F') => now()->startOfYear()->month($bulan)->translatedFormat($format);
-        $bidangUtama = $bidangs->sortByDesc(fn ($b) => $b->programKerjas->count())->first();
-        $bidangUtama = $bidangUtama?->programKerjas->isNotEmpty() ? $bidangUtama : null;
     @endphp
 
 
@@ -52,8 +49,8 @@
                             Pemuda Gereja Toraja yang dipanggil untuk menjadi terang ke mana pun pergi dan di mana pun berada.
                         </p>
                         <div class="mt-8 flex flex-wrap gap-3">
-                            <a href="#kegiatan" class="inline-flex items-center gap-3 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-primary shadow-lg shadow-black/20 transition hover:bg-blue-50">
-                                <i class="fa-regular fa-calendar" aria-hidden="true"></i> Lihat kegiatan <i class="fa-solid fa-chevron-down text-[10px]" aria-hidden="true"></i>
+                            <a href="#pengurus" class="inline-flex items-center gap-3 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-primary shadow-lg shadow-black/20 transition hover:bg-blue-50">
+                                <i class="fa-solid fa-people-group" aria-hidden="true"></i> Lihat pengurus <i class="fa-solid fa-chevron-down text-[10px]" aria-hidden="true"></i>
                             </a>
                             <a href="#tentang" class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/20">
                                 <i class="fa-solid fa-church text-blue-300" aria-hidden="true"></i> Tentang kami
@@ -207,162 +204,184 @@
             </div>
         </section>
 
-        <section id="bidang" class="scroll-mt-20 py-20 lg:py-28">
-            <div class="wadah-publik">
-                <div class="flex flex-wrap items-end justify-between gap-6">
-                    <div>
-                        <p class="pil-publik"><i class="fa-solid fa-sitemap" aria-hidden="true"></i> Bidang pelayanan{{ $periode ? ' periode '.$periode->nama : '' }}</p>
-                        <h2 class="judul-publik mt-4">Program kerja {{ $tahun }}</h2>
+        @php
+            $ikonBidang = fn ($nama) => match (true) {
+                str_contains($nama, 'Umum') => 'fa-building-columns',
+                str_contains($nama, 'Spiritual') => 'fa-book-open',
+                str_contains($nama, 'Kaderisasi') => 'fa-people-group',
+                str_contains($nama, 'SDM') => 'fa-arrow-trend-up',
+                str_contains($nama, 'Sosial') => 'fa-hand-holding-heart',
+                default => 'fa-layer-group',
+            };
+            $rapiNama = fn ($p) => \Illuminate\Support\Str::title(mb_strtolower($p->nama ?? '-'));
+            $inisial = fn ($nama) => collect(explode(' ', $nama))->filter()->take(2)->map(fn ($k) => mb_substr($k, 0, 1))->join('');
+            $utama = $bidangs->first();
+            $lainnya = $bidangs->slice(1);
+            $totalPengurus = $bidangs->sum(fn ($b) => $b->pengurus->count());
+        @endphp
+
+        <section id="pengurus" class="scroll-mt-20 bg-[#F6F8FB] py-20 lg:py-24">
+            <div class="wadah-publik space-y-8">
+                <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+                    <div class="space-y-2.5">
+                        <p class="inline-flex items-center gap-2 rounded-full border border-blue-200/80 bg-blue-50 px-3.5 py-1 text-xs font-semibold uppercase tracking-wide text-blue-700">
+                            <i class="fa-solid fa-people-group text-[13px]" aria-hidden="true"></i>
+                            Kepengurusan{{ $periode ? ' periode '.$periode->nama : '' }}
+                        </p>
+                        <h2 class="text-3xl font-extrabold tracking-tight text-[#0D213F] sm:text-4xl">Pengurus PPGT KMTr</h2>
                     </div>
-                    <p class="max-w-md text-sm leading-6 text-slate-500">Struktur kerja {{ $bidangs->count() }} bidang pelayanan kepengurusan PPGT Klasis Makassar Timur untuk menjawab kebutuhan jemaat dan kader.</p>
+
+                    <div class="flex flex-col items-start gap-2 md:items-end">
+                        <p class="max-w-md text-sm leading-relaxed text-slate-600 md:text-right">{{ $totalPengurus }} pengurus yang melayani di {{ $bidangs->count() }} bidang pelayanan PPGT Klasis Makassar Timur.</p>
+                        <p class="inline-flex items-center gap-3 rounded-xl border border-slate-200/80 bg-white px-3.5 py-1.5 text-xs font-semibold tabular-nums text-[#0D213F] shadow-sm">
+                            <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-blue-600"></span>{{ $bidangs->count() }} Bidang Pelayanan</span>
+                            <span class="text-slate-300">•</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-amber-500"></span>{{ $totalPengurus }} Pengurus Aktif</span>
+                        </p>
+                    </div>
                 </div>
 
-                <div class="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                    @forelse ($bidangs as $bidang)
-                        @php
-                            $nomor = str_pad($loop->iteration, 2, '0', STR_PAD_LEFT);
-                            $keterangan = config('beranda.bidang.'.str_replace('.', '', $bidang->nama));
-                        @endphp
+                @if ($utama)
+                    <article class="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#08162B] via-[#0D213F] to-[#132B52] p-5 text-white shadow-lg sm:p-6">
+                        <div class="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full border border-white/[0.06]" aria-hidden="true"></div>
 
-                        @if ($bidangUtama?->is($bidang))
-                            <article class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0d2259] to-[#0b1738] p-6 text-white shadow-xl shadow-blue-950/25 sm:p-8 md:col-span-2">
-                                <i class="fa-solid fa-book-open absolute -bottom-3 right-4 text-8xl text-white/10" aria-hidden="true"></i>
-                                <div class="relative flex flex-wrap items-center justify-between gap-2">
-                                    <span class="rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">Bidang {{ $nomor }} · Utama</span>
-                                    <span class="rounded-full border border-amber-400/50 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold text-amber-300">Program Prioritas</span>
-                                </div>
-                                <h3 class="relative mt-5 text-2xl font-bold">{{ $bidang->nama }}</h3>
-                                @if ($keterangan)
-                                    <p class="relative mt-2 text-sm leading-6 text-blue-100">{{ $keterangan }}</p>
+                        <div class="relative grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
+                            <div class="relative min-h-[240px] overflow-hidden rounded-xl border border-white/10 bg-[#08162B] lg:col-span-5">
+                                @if ($utama->foto)
+                                    <img src="{{ $utama->foto }}" alt="Foto bersama {{ $utama->nama }}" loading="lazy" class="absolute inset-0 h-full w-full object-cover">
+                                @else
+                                    <div class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/30">
+                                        <i class="fa-solid fa-people-group text-5xl" aria-hidden="true"></i>
+                                        <span class="text-xs">Foto bersama belum tersedia</span>
+                                    </div>
                                 @endif
-                                <p class="relative mt-6 text-[11px] font-bold uppercase tracking-wider text-blue-200">Program terdaftar:</p>
-                                <ul class="relative mt-3 flex flex-wrap gap-3">
-                                    @foreach ($bidang->programKerjas as $program)
-                                        <li class="{{ $loop->last ? 'bg-amber-400 text-slate-900' : 'border border-white/15 bg-white/10 text-white' }} inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold">
-                                            <i class="fa-solid fa-book-bible text-xs" aria-hidden="true"></i> {{ $program->nama }}
+                                <div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#08162B]/90 via-[#08162B]/40 to-transparent" aria-hidden="true"></div>
+                                <span class="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#08162B]/80 px-3 py-1 text-[11px] font-semibold">
+                                    <i class="fa-solid fa-camera text-[11px] text-amber-300" aria-hidden="true"></i> Foto {{ $utama->nama }}
+                                </span>
+                            </div>
+
+                            <div class="flex flex-col justify-between gap-5 py-1 lg:col-span-7">
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <div class="flex items-center gap-3.5">
+                                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-amber-300">
+                                            <i class="fa-solid {{ $ikonBidang($utama->nama) }} text-lg" aria-hidden="true"></i>
+                                        </span>
+                                        <div>
+                                            <p class="flex items-center gap-2">
+                                                <span class="text-[11px] font-bold uppercase tracking-wider text-sky-300">Bidang 01</span>
+                                                <span class="text-white/30">•</span>
+                                                <span class="text-[11px] font-medium text-slate-300">Pengurus Harian</span>
+                                            </p>
+                                            <h3 class="text-xl font-bold tracking-tight sm:text-2xl">{{ $utama->nama }}</h3>
+                                        </div>
+                                    </div>
+                                    <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold tabular-nums">
+                                        <i class="fa-solid fa-user-group text-[11px] text-amber-300" aria-hidden="true"></i> {{ $utama->pengurus->count() }} Orang
+                                    </span>
+                                </div>
+
+                                <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    @forelse ($utama->pengurus as $p)
+                                        @php
+                                            $nama = $rapiNama($p);
+                                            $ketua = $loop->first;
+                                            $wakil = str_starts_with($p->jabatan->nama, 'Wakil');
+                                        @endphp
+                                        <li class="{{ $ketua ? 'border-amber-400/35 bg-white/[0.08] hover:bg-white/[0.12]' : 'border-white/10 bg-white/[0.06] hover:bg-white/[0.10]' }} flex items-center justify-between gap-3 rounded-xl border px-4 py-3.5 transition-colors">
+                                            <span class="flex min-w-0 items-center gap-3">
+                                                @if ($p->foto)
+                                                    <img src="{{ $p->foto }}" alt="{{ $nama }}" loading="lazy" class="h-10 w-10 shrink-0 rounded-full object-cover">
+                                                @else
+                                                    <span class="{{ $ketua ? 'bg-amber-400 font-extrabold text-[#08162B]' : 'bg-white/15 font-bold text-white' }} flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs tracking-wide">{{ $inisial($nama) }}</span>
+                                                @endif
+                                                <span class="text-[14.5px] font-semibold leading-snug">{{ $nama }}</span>
+                                            </span>
+                                            <span class="{{ $ketua ? 'border-amber-400/30 bg-amber-400/15 text-amber-300' : ($wakil ? 'border-white/15 bg-white/10 text-slate-200' : 'border-sky-400/25 bg-sky-400/15 text-sky-200') }} inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold">{{ $p->jabatan->nama }}</span>
                                         </li>
-                                    @endforeach
+                                    @empty
+                                        <li class="text-sm text-slate-300">Pengurus belum dicantumkan</li>
+                                    @endforelse
                                 </ul>
-                            </article>
-                        @else
-                            <article class="flex flex-col rounded-3xl border border-slate-200 bg-slate-50/70 p-6">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <span class="pil-publik py-0.5">Bidang {{ $nomor }}</span>
-                                    @if ($bidang->programKerjas->isNotEmpty())
-                                        <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">Aktif</span>
+                            </div>
+                        </div>
+                    </article>
+                @else
+                    <p class="text-slate-500">Belum ada data kepengurusan.</p>
+                @endif
+
+                <div class="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+                    @foreach ($lainnya as $bidang)
+                        @php
+                            $ketua = $bidang->pengurus->first();
+                            $anggota = $bidang->pengurus->slice(1)->values();
+                        @endphp
+                        <article class="flex h-full flex-col justify-between gap-5 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+                            <div class="space-y-4">
+                                <div class="relative h-48 w-full overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100">
+                                    @if ($bidang->foto)
+                                        <img src="{{ $bidang->foto }}" alt="Foto bersama {{ $bidang->nama }}" loading="lazy" class="h-full w-full object-cover">
                                     @else
-                                        <span class="rounded-full bg-slate-200/70 px-2.5 py-0.5 text-[11px] font-semibold text-slate-500">Tahap Penyusunan</span>
+                                        <div class="flex h-full flex-col items-center justify-center gap-2 text-slate-400">
+                                            <i class="fa-solid fa-people-group text-4xl" aria-hidden="true"></i>
+                                            <span class="text-xs">Foto bersama belum tersedia</span>
+                                        </div>
                                     @endif
                                 </div>
-                                <h3 class="mt-4 text-xl font-semibold text-slate-900">{{ $bidang->nama }}</h3>
-                                @if ($keterangan)
-                                    <p class="mt-2 text-sm leading-6 text-slate-500">{{ $keterangan }}</p>
-                                @endif
-                                <div class="mt-auto">
-                                    <p class="mt-5 border-t border-slate-200 pt-4 text-[11px] font-bold uppercase tracking-wider text-slate-400">Program terdaftar</p>
-                                    @forelse ($bidang->programKerjas as $program)
-                                        <p class="mt-2 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700">
-                                            <i class="fa-regular fa-circle-check text-blue-600" aria-hidden="true"></i> {{ $program->nama }}
-                                        </p>
-                                    @empty
-                                        <p class="mt-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-400">Program belum dicantumkan</p>
-                                    @endforelse
-                                </div>
-                            </article>
-                        @endif
-                    @empty
-                        <p class="text-slate-500">Belum ada bidang pelayanan.</p>
-                    @endforelse
-                </div>
-            </div>
-        </section>
 
-        <section id="kegiatan" class="scroll-mt-20 bg-[#f5f7fd] py-20 lg:py-28">
-            <div class="wadah-publik grid items-start gap-8 lg:grid-cols-12">
-                <div class="lg:sticky lg:top-28 lg:col-span-4">
-                    <p class="pil-publik"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Kegiatan</p>
-                    <h2 class="judul-publik mt-4">Yang kami kerjakan tahun {{ $tahun }}</h2>
-                    <p class="mt-4 text-sm leading-7 text-slate-500">Dokumentasi program dan kegiatan pemuda di lingkup Klasis Makassar Timur untuk memperlengkapi jemaat dan kader.</p>
-
-                    @if ($kegiatans->contains('nama', 'Penyusunan & Pendistribusian Bahan Khotbah PPGT KMTr'))
-                        <aside class="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
-                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500"><i class="fa-regular fa-lightbulb mr-1.5 text-amber-500" aria-hidden="true"></i> Publikasi khusus</h3>
-                            <p class="mt-2 text-sm leading-6 text-slate-500">Buku bahan khotbah <strong class="font-semibold text-slate-800">"Suluh"</strong> yang artinya Obor, sebagai penerang perjalanan kehidupan pemuda dalam masa mudanya.</p>
-                        </aside>
-                    @endif
-                </div>
-
-                <div class="space-y-6 lg:col-span-8">
-                    @forelse ($kegiatans as $kegiatan)
-                        @php $rincian = config('beranda.kegiatan')[$kegiatan->nama] ?? null; @endphp
-
-                        <article class="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
-                            <div class="flex gap-4">
-                                <div class="flex h-16 w-16 flex-none flex-col items-center justify-center rounded-2xl bg-[#0b1738] text-white">
-                                    <span class="text-[11px] font-bold uppercase text-amber-300">{{ $namaBulan($kegiatan->bulan[0], 'M') }}</span>
-                                    <span class="text-base font-extrabold leading-tight">{{ $kegiatan->programKerja->tahun }}</span>
-                                </div>
-                                <div class="min-w-0">
-                                    <p class="pil-publik py-0.5 normal-case tracking-normal"><span class="h-1.5 w-1.5 rounded-full bg-blue-600" aria-hidden="true"></span>{{ $kegiatan->programKerja->bidang->nama }}</p>
-                                    <h3 class="mt-2 text-xl font-bold leading-snug text-slate-900 sm:text-2xl">{{ $kegiatan->nama }}</h3>
-                                    <p class="mt-1 text-xs text-slate-500">
-                                        <i class="fa-regular fa-calendar mr-1" aria-hidden="true"></i>
-                                        {{ $rincian['waktu'] ?? collect($kegiatan->bulan)->map(fn ($bulan) => $namaBulan($bulan))->join(', ', ' & ') }}
-                                    </p>
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="flex items-center gap-3">
+                                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-700">
+                                            <i class="fa-solid {{ $ikonBidang($bidang->nama) }}" aria-hidden="true"></i>
+                                        </span>
+                                        <div>
+                                            <span class="block text-[11px] font-bold uppercase tracking-wider text-blue-700">Bidang {{ str_pad($loop->iteration + 1, 2, '0', STR_PAD_LEFT) }}</span>
+                                            <h3 class="text-lg font-bold leading-snug text-[#0D213F]">{{ $bidang->nama }}</h3>
+                                        </div>
+                                    </div>
+                                    <span class="inline-flex shrink-0 items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-700">{{ $bidang->pengurus->count() }} Orang</span>
                                 </div>
                             </div>
 
-                            <div class="mt-6 space-y-4 border-t border-slate-100 pt-6 text-sm leading-7 text-slate-600">
-                                @if ($rincian)
-                                    @foreach (array_filter($rincian, 'is_int', ARRAY_FILTER_USE_KEY) as $blok)
-                                        @switch($blok['jenis'])
-                                            @case('kotak')
-                                                <div class="{{ $blok['latar'] ?? 'bg-slate-50' }} rounded-2xl p-4">
-                                                    <p class="font-semibold text-slate-800">{{ $blok['judul'] }}</p>
-                                                    <p class="mt-1">{{ $blok['isi'] }}</p>
-                                                </div>
-                                                @break
-                                            @case('catatan')
-                                                <div class="flex gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-4 text-orange-950">
-                                                    <i class="fa-solid fa-book-open mt-1.5 text-orange-500" aria-hidden="true"></i>
-                                                    <p>{{ $blok['isi'] }}</p>
-                                                </div>
-                                                @break
-                                            @case('pemateri')
-                                                <div class="grid gap-3 sm:grid-cols-2">
-                                                    @foreach ($blok['orang'] as [$nama, $materi])
-                                                        <div class="rounded-2xl bg-slate-50 p-4">
-                                                            <p class="font-semibold text-slate-800">{{ $nama }}</p>
-                                                            <p class="mt-1 text-xs leading-5 text-slate-500">{{ $materi }}</p>
-                                                        </div>
-                                                    @endforeach
-                                                </div>
-                                                @break
-                                            @case('kecil')
-                                                <p class="text-xs text-slate-500">{{ $blok['isi'] }}</p>
-                                                @break
-                                            @default
-                                                <p>{{ $blok['isi'] }}</p>
-                                        @endswitch
-                                    @endforeach
+                            <div class="space-y-3">
+                                @if ($ketua)
+                                    @php $nama = $rapiNama($ketua); @endphp
+                                    <div class="flex items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50/75 px-3.5 py-2.5">
+                                        <span class="flex min-w-0 items-center gap-3">
+                                            @if ($ketua->foto)
+                                                <img src="{{ $ketua->foto }}" alt="{{ $nama }}" loading="lazy" class="h-9 w-9 shrink-0 rounded-full object-cover">
+                                            @else
+                                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0D213F] text-xs font-bold text-white">{{ $inisial($nama) }}</span>
+                                            @endif
+                                            <span class="text-sm font-semibold leading-snug text-[#0D213F]">{{ $nama }}</span>
+                                        </span>
+                                        <span class="inline-flex shrink-0 items-center rounded-full border border-blue-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-blue-700">{{ $ketua->jabatan->nama }}</span>
+                                    </div>
                                 @else
-                                    <p class="whitespace-pre-line">{{ $kegiatan->deskripsi }}</p>
+                                    <p class="text-sm text-slate-400">Pengurus belum dicantumkan</p>
                                 @endif
 
-                                @if ($kegiatan->foto)
-                                    <img src="{{ $kegiatan->foto }}" alt="Dokumentasi {{ $kegiatan->nama }}" loading="lazy" class="aspect-video w-full rounded-2xl object-cover">
-                                @endif
-
-                                @if ($kegiatan->link)
-                                    <a href="{{ $kegiatan->link }}" target="_blank" rel="noopener" class="inline-block font-semibold text-primary hover:text-blue-600">
-                                        Lihat dokumentasi <i class="fa-solid fa-arrow-up-right-from-square ml-1 text-xs" aria-hidden="true"></i>
-                                    </a>
+                                @if ($anggota->isNotEmpty())
+                                    <ul class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                        @foreach ($anggota as $p)
+                                            @php $nama = $rapiNama($p); @endphp
+                                            <li class="{{ $loop->last && $anggota->count() % 2 ? 'sm:col-span-2' : '' }} flex items-center gap-2.5 rounded-xl border border-slate-200/60 bg-slate-50/90 px-3 py-2.5">
+                                                @if ($p->foto)
+                                                    <img src="{{ $p->foto }}" alt="{{ $nama }}" loading="lazy" class="h-8 w-8 shrink-0 rounded-full object-cover">
+                                                @else
+                                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-[11px] font-bold text-[#132B52]">{{ $inisial($nama) }}</span>
+                                                @endif
+                                                <span class="min-w-0">
+                                                    <span class="block text-[13.5px] font-medium leading-snug text-slate-800">{{ $nama }}</span>
+                                                    <span class="block text-[11px] text-slate-500">{{ $p->jabatan->nama }}</span>
+                                                </span>
+                                            </li>
+                                        @endforeach
+                                    </ul>
                                 @endif
                             </div>
                         </article>
-                    @empty
-                        <p class="rounded-3xl border border-slate-200 bg-white p-8 text-center text-slate-500">Belum ada kegiatan untuk tahun ini.</p>
-                    @endforelse
+                    @endforeach
                 </div>
             </div>
         </section>

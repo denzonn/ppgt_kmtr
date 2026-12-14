@@ -9,8 +9,7 @@
         $menu = [
             url('/#tentang') => 'Tentang',
             url('/#logo') => 'Makna Logo',
-            url('/#bidang') => 'Program Kerja',
-            url('/#kegiatan') => 'Kegiatan '.($tahun ?? now()->year),
+            url('/#pengurus') => 'Pengurus',
             url('/#keanggotaan') => 'Keanggotaan',
             url('/#jemaat') => 'Jemaat',
             route('artikel.daftar') => 'Artikel',
