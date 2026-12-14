@@ -248,13 +248,13 @@
         }
 
         // 2500000 -> 2.500.000 sambil diketik; titik dibuang lagi saat dikirim.
-        function formatAngka(n) {
+        function ketikRibuan(n) {
             const angka = String(n ?? '').replace(/\D/g, '').replace(/^0+(?=\d)/, '');
             return angka.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
         }
 
         $(document).on('input', '#kegiatan_anggaran', function() {
-            this.value = formatAngka(this.value);
+            this.value = ketikRibuan(this.value);
         });
 
         function bukaModal(id) {
@@ -427,7 +427,7 @@
             $('#kegiatan_id').val(k.id);
             $('#kegiatan_nama').val(k.nama);
             $('#kegiatan_deskripsi').val(k.deskripsi);
-            $('#kegiatan_anggaran').val(formatAngka(k.anggaran));
+            $('#kegiatan_anggaran').val(ketikRibuan(k.anggaran));
             $('input[name=kegiatan_bulan]').each(function() {
                 this.checked = k.bulan.includes(Number(this.value));
             });

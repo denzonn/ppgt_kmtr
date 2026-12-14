@@ -367,5 +367,5 @@ test('isian anggaran berupa teks berformat ribuan, bukan input number', function
 
     $this->actingAs($admin)->get("/kepengurusan/{$p->id}/program-kerja")->assertOk()
         ->assertSee('<input type="text" id="kegiatan_anggaran" inputmode="numeric"', false)
-        ->assertSee('function formatAngka', false);
+        ->assertSee('function ketikRibuan', false);
 });

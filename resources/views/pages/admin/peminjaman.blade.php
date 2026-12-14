@@ -212,7 +212,7 @@
             });
         }
 
-        function formatTanggal(tanggal) {
+        function tanggalPinjam(tanggal) {
             if (!tanggal) return '-';
 
             const parts = String(tanggal).substring(0, 10).split('-');
@@ -222,7 +222,7 @@
             return `${parts[2]}/${parts[1]}/${parts[0]}`;
         }
 
-        function formatAngka(value) {
+        function angkaPinjam(value) {
             return Number(value || 0).toLocaleString('id-ID');
         }
 
@@ -260,7 +260,7 @@
                         </div>
 
                         <span class="shrink-0 rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                            ${formatAngka(detail.jumlah)} Unit
+                            ${angkaPinjam(detail.jumlah)} Unit
                         </span>
                     </div>
                 `;
@@ -382,9 +382,9 @@
 
                             const peminjam = escapeHtml(item.nama_peminjam);
                             const barang = renderBarang(item.details);
-                            const tanggalPinjam = escapeHtml(formatTanggal(item.tanggal_peminjaman));
+                            const tanggalPinjam = escapeHtml(tanggalPinjam(item.tanggal_peminjaman));
                             const tanggalKembali = item.tanggal_pengembalian ?
-                                escapeHtml(formatTanggal(item.tanggal_pengembalian)) :
+                                escapeHtml(tanggalPinjam(item.tanggal_pengembalian)) :
                                 '<span class="text-slate-400">-</span>';
                             const badge = badgeStatus(item.status);
 
@@ -481,7 +481,7 @@
                     $('#tableData').html(html);
                     $('#mobileContainer').html(mobileHtml);
 
-                    renderPagination(res);
+                    paginasiPinjam(res);
                 },
 
                 error: function(xhr, status) {
@@ -529,17 +529,17 @@
         function renderStats(stats) {
             if (!stats) return;
 
-            $('#totalPeminjaman').text(formatAngka(stats.total_peminjaman));
-            $('#totalDipinjam').text(formatAngka(stats.dipinjam));
-            $('#totalDikembalikan').text(formatAngka(stats.dikembalikan));
-            $('#totalMenunggu').text(formatAngka(stats.menunggu));
+            $('#totalPeminjaman').text(angkaPinjam(stats.total_peminjaman));
+            $('#totalDipinjam').text(angkaPinjam(stats.dipinjam));
+            $('#totalDikembalikan').text(angkaPinjam(stats.dikembalikan));
+            $('#totalMenunggu').text(angkaPinjam(stats.menunggu));
         }
 
         // ==========================================
         // PAGINATION
         // ==========================================
 
-        function renderPagination(res) {
+        function paginasiPinjam(res) {
             const totalData = Number(res.total || 0);
             const dari = totalData > 0 ? Number(res.from || 0) : 0;
             const sampai = totalData > 0 ? Number(res.to || 0) : 0;
@@ -549,7 +549,7 @@
                     Menampilkan
                     <span class="font-semibold text-slate-700">${dari}-${sampai}</span>
                     dari
-                    <span class="font-semibold text-slate-700">${formatAngka(totalData)}</span>
+                    <span class="font-semibold text-slate-700">${angkaPinjam(totalData)}</span>
                     data
                 </p>
             `;
@@ -684,7 +684,7 @@
                         <p class="break-words text-sm font-semibold text-slate-800">${escapeHtml(d.inventaris?.nama || '-')}</p>
                         <p class="text-xs text-slate-500">${escapeHtml(d.inventaris?.kode_inventaris || '-')}</p>
                     </div>
-                    <span class="shrink-0 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">${formatAngka(d.jumlah)} unit</span>
+                    <span class="shrink-0 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">${angkaPinjam(d.jumlah)} unit</span>
                 </li>`).join('') || '<li class="py-6 text-center text-sm text-slate-400">Tidak ada barang.</li>';
 
             $('#modalBody').html(`
@@ -702,9 +702,9 @@
                     </div>
 
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        ${ubin('fa-arrow-right-from-bracket', 'Dipinjam', escapeHtml(formatTanggal(data.tanggal_peminjaman)))}
-                        ${ubin('fa-arrow-right-to-bracket', 'Dikembalikan', data.tanggal_pengembalian ? escapeHtml(formatTanggal(data.tanggal_pengembalian)) : '<span class="text-slate-400">Belum</span>')}
-                        ${ubin('fa-boxes-stacked', 'Total barang', `${formatAngka(totalUnit)} unit`)}
+                        ${ubin('fa-arrow-right-from-bracket', 'Dipinjam', escapeHtml(tanggalPinjam(data.tanggal_peminjaman)))}
+                        ${ubin('fa-arrow-right-to-bracket', 'Dikembalikan', data.tanggal_pengembalian ? escapeHtml(tanggalPinjam(data.tanggal_pengembalian)) : '<span class="text-slate-400">Belum</span>')}
+                        ${ubin('fa-boxes-stacked', 'Total barang', `${angkaPinjam(totalUnit)} unit`)}
                     </div>
 
                     <section>

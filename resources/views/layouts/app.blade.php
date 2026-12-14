@@ -31,7 +31,7 @@
             @include('includes.admin.navbar')
 
             {{-- Content --}}
-            <main class="p-6 lg:p-8">
+            <main class="p-6 lg:p-8" style="padding-bottom:88px">
 
                 @if (($langkahAwal = auth()->user()->langkahAwal()) && trim($__env->yieldContent('page')) !== 'dashboard')
                     @php $posisiAwal = array_search($langkahAwal, \App\Models\User::LANGKAH_AWAL); @endphp
